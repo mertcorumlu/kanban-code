@@ -156,6 +156,13 @@ extension AppState {
         return liveSessions.filter { !taken.contains($0.id) }
     }
 
+    /// The card's session is open in a terminal Kanban does not control.
+    /// Resuming it would run the same session twice.
+    public func isOpenElsewhere(_ link: Link) -> Bool {
+        guard let sessionId = link.sessionLink?.sessionId,
+              !(link.tmuxLink?.allSessionNames ?? []).contains(where: { tmuxSessions.contains($0) }) else { return false }
+        return liveSessions.contains { $0.id == sessionId && $0.isRunning }
+    }
 }
 
 extension BoardStore {

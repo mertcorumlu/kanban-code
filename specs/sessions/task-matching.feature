@@ -30,3 +30,8 @@ Feature: Matching open sessions to tasks
     Given nothing changed in the tasks or the prompts of unattached sessions
     Then no model call is made
     And calls are at least one minute apart
+
+  Scenario: A session open in a terminal of mine is not resumed twice
+    Given a task whose session is open outside Kanban
+    When I resume the task
+    Then a notice asks me to close the session there first

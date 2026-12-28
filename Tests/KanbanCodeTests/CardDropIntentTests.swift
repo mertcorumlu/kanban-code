@@ -50,6 +50,15 @@ struct CardDropIntentTests {
         #expect(CardDropIntent.resolve(card, to: .done) == .move)
     }
 
+    @Test("A session open in the user's terminal moves back to In Progress without a resume")
+    func openElsewhereMoves() {
+        let card = KanbanCodeCard(link: Link(
+            id: "card_open", name: "Open", column: .done, source: .manual,
+            sessionLink: SessionLink(sessionId: "s1")))
+        #expect(CardDropIntent.resolve(card, to: .inProgress) == .resume)
+        #expect(CardDropIntent.resolve(card, to: .inProgress, isOpenElsewhere: true) == .move)
+    }
+
     @Test("Archived cards can be restored to Backlog")
     func archivedCardMovesBackToBacklog() {
         let card = KanbanCodeCard(

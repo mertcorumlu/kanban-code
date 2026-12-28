@@ -14,11 +14,11 @@ enum CardDropIntent: Equatable {
         return true
     }
 
-    static func resolve(_ card: KanbanCodeCard, to column: KanbanCodeColumn) -> CardDropIntent {
+    static func resolve(_ card: KanbanCodeCard, to column: KanbanCodeColumn, isOpenElsewhere: Bool = false) -> CardDropIntent {
         switch column {
         case .inProgress:
-            // Back from Testing or Done.
-            if card.link.tmuxLink != nil && [.inReview, .done].contains(card.column) {
+            // Back from Testing or Done, or worked on in a terminal of the user's.
+            if isOpenElsewhere || (card.link.tmuxLink != nil && [.inReview, .done].contains(card.column)) {
                 return .move
             }
             if card.link.tmuxLink != nil {

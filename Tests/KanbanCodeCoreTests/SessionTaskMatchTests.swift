@@ -179,6 +179,18 @@ struct SessionTaskMatchTests {
         #expect(copy.dismissedSessions == ["s1"])
     }
 
+    @Test("A session open in the user's terminal is not resumed a second time")
+    func openElsewhere() {
+        var link = task()
+        link.sessionLink = SessionLink(sessionId: "s1")
+        let store = makeStore([link])
+        #expect(!store.state.isOpenElsewhere(link))
+        store.dispatch(.liveSessionsScanned([session()]))
+        #expect(store.state.isOpenElsewhere(link))
+        store.dispatch(.liveSessionsScanned([LiveClaudeSession(id: "s1", pid: 99_999_999, cwd: "/repo")]))
+        #expect(!store.state.isOpenElsewhere(link))
+    }
+
     /// Asks the real model: `KANBAN_LIVE_MATCH=1 swift test --filter liveModel`.
     @Test(.enabled(if: ProcessInfo.processInfo.environment["KANBAN_LIVE_MATCH"] != nil))
     func liveModel() async throws {

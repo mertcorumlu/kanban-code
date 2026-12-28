@@ -721,6 +721,10 @@ public final class MasterEngine {
             }
             return true
         }
+        if store.state.isOpenElsewhere(card.link) {
+            store.dispatch(.setNotice("This session is open in another terminal. Close it there first, then resume it here.", kind: .warning))
+            return false
+        }
         let effectiveModelOverride = modelOverride ?? card.link.modelOverride
         let sessionId = card.link.sessionLink?.sessionId ?? card.link.id
         // For worktree cards, cd into the worktree — that's where Claude stored the session data.
