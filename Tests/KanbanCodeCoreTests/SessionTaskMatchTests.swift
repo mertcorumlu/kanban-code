@@ -158,6 +158,23 @@ struct SessionTaskMatchTests {
         #expect(calls.inputs.count == 2)
     }
 
+    @Test("Refresh asks again at once, though nothing changed")
+    func refreshAsks() async {
+        let store = makeStore([task()])
+        let calls = Calls()
+        let loop = makeLoop(store, live: [session()], calls: calls) { _ in
+            [.init(session: "s1", task: nil, title: "Other work", summary: "x")]
+        }
+        let start = Date.now
+        await loop.pass(now: start)
+        await loop.refresh()
+        store.dispatch(.reconciled(ReconciliationResult(
+            links: [task()], sessions: [Session(id: "s1", projectPath: "/repo", jsonlPath: "/t/s1.jsonl")],
+            activityMap: [:], tmuxSessions: [])))
+        await loop.pass(now: start.addingTimeInterval(1))
+        #expect(calls.inputs.count == 2)
+    }
+
     @Test("A failed call is reported and tried again later")
     func failure() async {
         let store = makeStore([task()])

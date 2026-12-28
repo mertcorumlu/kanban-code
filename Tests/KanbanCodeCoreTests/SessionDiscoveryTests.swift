@@ -159,4 +159,26 @@ struct SessionDiscoveryTests {
             #expect(second.map(\.jsonlPath) == [to])
         }
     }
+
+    /// Claude Code creates the transcript when it starts, and adding the first
+    /// prompt does not change the directory.
+    @Test("Finds a session whose first prompt came after the first scan")
+    func firstPromptAfterScan() async throws {
+        let dir = try makeTempDir()
+        defer { cleanup(dir) }
+        let projectDir = (dir as NSString).appendingPathComponent("-Users-test-app")
+        try FileManager.default.createDirectory(atPath: projectDir, withIntermediateDirectories: true)
+        let path = (projectDir as NSString).appendingPathComponent("late.jsonl")
+        try #"{"type":"mode","sessionId":"late"}"#.appending("\n").write(toFile: path, atomically: true, encoding: .utf8)
+
+        let discovery = ClaudeCodeSessionDiscovery(claudeDir: dir)
+        #expect(try await discovery.discoverSessions().isEmpty)
+
+        try await Task.sleep(for: .milliseconds(20))
+        let handle = try #require(FileHandle(forWritingAtPath: path))
+        try handle.seekToEnd()
+        try handle.write(contentsOf: Data(#"{"type":"user","sessionId":"late","message":{"content":"Hi"},"cwd":"/Users/test/app"}"#.utf8))
+        try handle.close()
+        #expect(try await discovery.discoverSessions().map(\.id) == ["late"])
+    }
 }

@@ -22,6 +22,9 @@ public final class ClaudeCodeSessionDiscovery: SessionDiscovery, @unchecked Send
     /// Headless sessions whose project is excluded, by directory: never
     /// read again, whatever their mtime, until the exclusions change.
     private var dirSkippedIds: [String: Set<String>] = [:]
+    /// Transcripts with no message yet, path → modification time. The first
+    /// prompt changes the file, not its directory.
+    private var dirEmptyFiles: [String: [String: Date]] = [:]
     private var headlessExclusion: PathExclusion = .none
 
     public init(claudeDir: String? = nil) {
@@ -36,6 +39,7 @@ public final class ClaudeCodeSessionDiscovery: SessionDiscovery, @unchecked Send
         // back, and cached ones a new entry excludes go.
         dirMtimes = [:]
         dirSkippedIds = [:]
+        dirEmptyFiles = [:]
         for (id, session) in cachedSessions where isExcludedHeadless(session) {
             cachedSessions.removeValue(forKey: id)
         }
@@ -73,9 +77,11 @@ public final class ClaudeCodeSessionDiscovery: SessionDiscovery, @unchecked Send
 
             // Check directory mtime — skip entirely if unchanged
             let dirMtime = FileFacts(dirPath)?.modified
-            if let cached = dirMtimes[dirName], dirMtime == cached {
-                continue // No files added/removed in this directory
+            if let cached = dirMtimes[dirName], dirMtime == cached,
+               (dirEmptyFiles[dirName] ?? [:]).allSatisfy({ FileFacts($0.key)?.modified == $0.value }) {
+                continue // No files added/removed in this directory, and no empty one got a message
             }
+            dirEmptyFiles[dirName] = nil
             dirMtimes[dirName] = dirMtime
 
             // Directory changed — re-scan it
@@ -161,7 +167,9 @@ public final class ClaudeCodeSessionDiscovery: SessionDiscovery, @unchecked Send
                         continue
                     }
                     cachedSessions[sessionId] = session
-                } else if let entry = indexEntry {
+                } else {
+                    dirEmptyFiles[dirName, default: [:]][filePath] = mtime
+                    guard let entry = indexEntry else { continue }
                     // File couldn't parse but we have index data
                     if var session = cachedSessions[sessionId] ?? Session(id: sessionId) as Session? {
                         session.name = session.name ?? entry.summary
@@ -188,6 +196,7 @@ public final class ClaudeCodeSessionDiscovery: SessionDiscovery, @unchecked Send
         for removedDir in Set(dirMtimes.keys).subtracting(seenDirs) {
             dirMtimes.removeValue(forKey: removedDir)
             dirSkippedIds.removeValue(forKey: removedDir)
+            dirEmptyFiles.removeValue(forKey: removedDir)
             if let ids = dirSessionIds.removeValue(forKey: removedDir) {
                 let dirPath = (claudeDir as NSString).appendingPathComponent(removedDir)
                 for id in ids { evict(id, ifStoredIn: dirPath) }

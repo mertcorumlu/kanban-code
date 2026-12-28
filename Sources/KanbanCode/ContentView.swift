@@ -448,7 +448,7 @@ struct ContentView: View {
 
                         hideAgentCardsButton
 
-                        Button { Task { await store.reconcile() } } label: {
+                        Button { Task { await matchLoop.refresh() } } label: {
                             Image(systemName: "arrow.clockwise")
                         }
                         .disabled(store.state.isLoading)
@@ -1668,7 +1668,7 @@ struct ContentView: View {
 
                         hideAgentCardsButton
 
-                        Button { Task { await store.reconcile() } } label: {
+                        Button { Task { await matchLoop.refresh() } } label: {
                             Image(systemName: "arrow.clockwise")
                         }
                         .disabled(store.state.isLoading)

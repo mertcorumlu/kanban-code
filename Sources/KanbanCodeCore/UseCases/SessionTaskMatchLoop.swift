@@ -16,7 +16,7 @@ public final class SessionTaskMatchLoop {
 
     static let dismissedKey = "dismissedTaskSuggestions"
     static let scanInterval: Duration = .seconds(4)
-    static let askInterval: TimeInterval = 60
+    static let askInterval: TimeInterval = 20
     static let retryInterval: TimeInterval = 300
     /// A session Kanban just launched is claimed by its own card first.
     static let minimumAge: TimeInterval = 20
@@ -41,6 +41,14 @@ public final class SessionTaskMatchLoop {
             await pass()
             try? await Task.sleep(for: Self.scanInterval)
         }
+    }
+
+    /// The user asked for a fresh look: the next pass, seconds away, asks
+    /// about every session without a task again.
+    public func refresh() async {
+        judged = [:]
+        nextAsk = .distantPast
+        await store.reconcile()
     }
 
     /// The user does not want a task for this session.
