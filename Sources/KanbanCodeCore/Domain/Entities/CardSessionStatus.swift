@@ -48,6 +48,9 @@ public enum CardSessionStatus: Sendable, Equatable {
     case machine(RemoteMachineOverlayState)
     /// The last start failed and nothing runs; the line says why.
     case failed(String)
+    /// The session runs in a terminal Kanban does not control, or in the
+    /// Claude app. Only there can it be typed in.
+    case openElsewhere(inClaudeApp: Bool)
     /// The session ended; a resume continues the conversation.
     case ended
 
@@ -56,7 +59,7 @@ public enum CardSessionStatus: Sendable, Equatable {
         switch self {
         case .ended, .failed: true
         case .machine(let state): state.canResume
-        case .none, .live, .starting, .moving: false
+        case .none, .live, .starting, .moving, .openElsewhere: false
         }
     }
 
@@ -65,13 +68,18 @@ public enum CardSessionStatus: Sendable, Equatable {
         switch self {
         case .starting, .moving: true
         case .machine(let state): state == .resuming || state.keepsTerminal
-        case .none, .live, .failed, .ended: false
+        case .none, .live, .failed, .openElsewhere, .ended: false
         }
     }
 
     /// Whether the last start failed.
     public var isFailure: Bool {
         if case .failed = self { return true }
+        return false
+    }
+
+    public var isOpenElsewhere: Bool {
+        if case .openElsewhere = self { return true }
         return false
     }
 
@@ -94,6 +102,10 @@ public enum CardSessionStatus: Sendable, Equatable {
         case .machine(let state):
             guard let remote = link.remote else { return "" }
             return RemoteMachineOverlay.text(for: state, remote: remote, lastActivity: link.lastActivity)
+        case .openElsewhere(let inClaudeApp):
+            return inClaudeApp
+                ? "This session is running in the Claude app. Type to it there."
+                : "This session is open in another terminal. Type to it there, or close it there to resume it here."
         case .ended:
             if link.isRemote, let remote = link.remote, remote.mode == .boxd, let reason = remote.pausedReason {
                 return RemoteMachineOverlay.text(for: .paused(reason), remote: remote, lastActivity: link.lastActivity)
@@ -106,7 +118,7 @@ public enum CardSessionStatus: Sendable, Equatable {
     /// every client knows those from `isLive` and the session id.
     public func remote(for link: Link) -> RemoteSessionStatus? {
         switch self {
-        case .none, .live, .ended: nil
+        case .none, .live, .openElsewhere, .ended: nil
         case .starting: RemoteSessionStatus(kind: .starting, text: text(for: link))
         case .moving: RemoteSessionStatus(kind: .moving, text: text(for: link))
         case .machine: RemoteSessionStatus(kind: .machine, text: text(for: link), canResume: canResume)
@@ -137,6 +149,7 @@ public enum CardSessionStatus: Sendable, Equatable {
     ///
     /// - `moving`: the line of a move in flight (`AppState.handoverLine`).
     /// - `report`: what the last start of the card reported here.
+    /// - `openElsewhere`: the open session of the card, when one was found.
     /// - `peer`: what the owner reported, for a card another master runs.
     public static func of(
         link: Link,
@@ -144,6 +157,7 @@ public enum CardSessionStatus: Sendable, Equatable {
         report: CardStartReport?,
         peer: RemoteSessionStatus? = nil,
         machineState: RemoteMachineState?,
+        openElsewhere: LiveClaudeSession? = nil,
         now: Date = .now
     ) -> CardSessionStatus {
         if let moving { return .moving(moving) }
@@ -158,6 +172,7 @@ public enum CardSessionStatus: Sendable, Equatable {
                 remote: link.remote, machineState: machineState, hasLiveSession: true, isRemote: link.isRemote)
             return machine == .none ? .live : .machine(machine)
         }
+        if let openElsewhere { return .openElsewhere(inClaudeApp: openElsewhere.isInClaudeApp) }
         if case .failed(let line) = report { return .failed(line) }
         if let peer, let status = CardSessionStatus(remote: peer) { return status }
         return link.sessionLink != nil ? .ended : .none

@@ -1573,7 +1573,7 @@ struct CardDetailView: View {
                             maxWidth: 240
                         )
                     }
-                    if card.link.tmuxLink == nil {
+                    if card.link.tmuxLink == nil, !card.sessionStatus.isOpenElsewhere {
                         let hasSession = card.link.sessionLink != nil
                         let isStart = card.column == .backlog || !hasSession
                         Button(action: onResume) {

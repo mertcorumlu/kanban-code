@@ -67,6 +67,18 @@ struct CardSessionStatusTests {
         #expect(CardSessionStatus.of(link: shell, moving: nil, report: nil, machineState: nil) == .ended)
     }
 
+    @Test("a session open in another terminal did not end, and offers no resume")
+    func openElsewhere() {
+        let open = LiveClaudeSession(id: "0f1e2d3c-aaaa", pid: 1, cwd: "/repo")
+        let status = CardSessionStatus.of(link: link(), moving: nil, report: nil, machineState: nil, openElsewhere: open)
+        #expect(status == .openElsewhere(inClaudeApp: false))
+        #expect(!status.canResume && !status.showsTerminal)
+        #expect(status.text(for: link()).contains("open in another terminal"))
+        // Kanban's own terminal of the session wins.
+        let own = link(tmux: TmuxLink(sessionName: "rush-0f1e2d3c"))
+        #expect(CardSessionStatus.of(link: own, moving: nil, report: nil, machineState: nil, openElsewhere: open) == .live)
+    }
+
     @Test("a live session on a paused machine offers the machine")
     func machine() {
         let remote = RemoteLink(mode: .boxd, machineName: "kanban-1")

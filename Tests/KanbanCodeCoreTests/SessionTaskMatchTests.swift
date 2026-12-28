@@ -221,6 +221,9 @@ struct SessionTaskMatchTests {
         #expect(!store.state.isOpenElsewhere(link))
         store.dispatch(.liveSessionsScanned([session()]))
         #expect(store.state.isOpenElsewhere(link))
+        #expect(store.state.cards.first?.sessionStatus == .openElsewhere(inClaudeApp: false))
+        store.dispatch(.liveSessionsScanned([]))
+        #expect(store.state.cards.first?.sessionStatus == .ended)
         store.dispatch(.liveSessionsScanned([LiveClaudeSession(id: "s1", pid: 99_999_999, cwd: "/repo")]))
         #expect(!store.state.isOpenElsewhere(link))
     }

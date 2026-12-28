@@ -89,7 +89,7 @@ public struct KanbanCodeCard: Identifiable, Sendable, Equatable {
     /// session running. A live session (a rush host whose agent stopped
     /// after idling counts) needs no start.
     public var showsStartButton: Bool {
-        column == .backlog && !showSpinner && !hasRunningSession
+        column == .backlog && !showSpinner && !hasRunningSession && !sessionStatus.isOpenElsewhere
     }
 
     /// Whether the card's session runs: its tmux session is alive.

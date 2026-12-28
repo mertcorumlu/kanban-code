@@ -33,8 +33,8 @@ Feature: Matching open sessions to tasks
 
   Scenario: A session open in a terminal of mine is not resumed twice
     Given a task whose session is open outside Kanban
-    When I resume the task
-    Then a notice asks me to close the session there first
+    Then its terminal tab says the session is open in another terminal
+    And it offers no resume until the session is closed there
 
   Scenario: Sessions of the Claude app count too
     Given a Claude Code session in the Claude app on this Mac

@@ -113,7 +113,7 @@ public struct Notice: Sendable, Equatable {
 public final class AppState: @unchecked Sendable {
     public var links: [String: Link] = [:] { didSet { cardInputsVersion &+= 1 } }  // cardId → Link
     /// Claude Code sessions open now, in any terminal.
-    public var liveSessions: [LiveClaudeSession] = []
+    public var liveSessions: [LiveClaudeSession] = [] { didSet { cardInputsVersion &+= 1 } }
     public var taskSuggestions: [TaskSuggestion] = []
     /// Why the last attempt to match sessions to tasks failed.
     public var taskMatchingError: String?
@@ -536,6 +536,8 @@ public final class AppState: @unchecked Sendable {
         for status in peerStatuses.values {
             if let machine = status.machine { machines[machine.id] = (machine.name, status.online) }
         }
+        // An idle session of the Claude app has no process and can be resumed.
+        let running = Dictionary(liveSessions.filter { $0.pid != nil }.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
         let newCards = links.values.map { original in
             var link = original
             var owner: CardOwner?
@@ -589,7 +591,8 @@ public final class AppState: @unchecked Sendable {
                     moving: handoverLine(cardId: link.id),
                     report: cardStarts[link.id],
                     peer: owner != nil ? peerCards[link.id]?.status : nil,
-                    machineState: link.remote.flatMap { remoteMachineStates[$0.machineName] }),
+                    machineState: link.remote.flatMap { remoteMachineStates[$0.machineName] },
+                    openElsewhere: owner == nil ? link.sessionLink.flatMap { running[$0.sessionId] } : nil),
                 lazeAgent: owner != nil
                     ? peerCards[link.id]?.lazeAgent
                     : link.sessionLink.flatMap { lazeAgents[$0.sessionId] }
