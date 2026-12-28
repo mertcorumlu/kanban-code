@@ -122,6 +122,28 @@ struct CardActionCatalogTests {
         #expect(set.isEmpty)
     }
 
+    @Test("A card unlinks its session, unless the session runs in the card's own terminal")
+    func unlinkSession() throws {
+        let r = Recorder()
+        var unlinked: [String] = []
+        var environment = Self.environment(r)
+        environment.detachSession = { unlinked.append($0) }
+        func item(_ link: Link) -> CardActionItem? {
+            CardActionCatalog(card: KanbanCodeCard(link: link), actions: Self.actions(r), environment: environment)
+                .sections.joined().first { $0.id == "session.unlink" }
+        }
+        var link = Link(id: "task", column: .backlog, source: .manual, sessionLink: SessionLink(sessionId: "s"))
+        let unlink = try #require(item(link))
+        if case .perform(let run) = unlink.kind { run() }
+        #expect(unlinked == ["task"])
+
+        link.tmuxLink = TmuxLink(sessionName: "tmux-task")
+        #expect(item(link) == nil)
+        link.tmuxLink = nil
+        link.sessionLink = nil
+        #expect(item(link) == nil)
+    }
+
     @Test("the palette reaches every action of CardActionsMenuActions")
     func paletteCoversEveryMenuAction() {
         let r = Recorder()

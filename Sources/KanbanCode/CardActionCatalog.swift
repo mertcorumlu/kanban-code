@@ -58,6 +58,7 @@ struct CardActionEnvironment {
     var allTags: [String] = []
     var setTags: (_ cardId: String, _ tags: [String]) -> Void = { _, _ in }
     var editTags: (String) -> Void = { _ in }
+    var detachSession: (String) -> Void = { _ in }
 
     @MainActor
     static func live(for card: KanbanCodeCard) -> CardActionEnvironment {
@@ -89,7 +90,8 @@ struct CardActionEnvironment {
             setTags: { AppComposition.shared.store.dispatch(.setCardTags(cardId: $0, tags: $1)) },
             editTags: { cardId in
                 NotificationCenter.default.post(name: .kanbanCodeEditTags, object: nil, userInfo: ["cardId": cardId])
-            }
+            },
+            detachSession: { AppComposition.shared.store.dispatch(.detachSession(cardId: $0)) }
         )
     }
 
@@ -130,6 +132,7 @@ struct CardActionCatalog {
             primaryItems,
             copyItems,
             linkItems,
+            unlinkSessionItems,
             discoverItems,
             cleanupItems,
             continueOnItems,
@@ -424,6 +427,17 @@ struct CardActionCatalog {
         return [CardActionItem(
             id: "continueOn", title: "Continue on", icon: "arrow.right.arrow.left.circle",
             kind: .submenu(children)
+        )]
+    }
+
+    /// A session in a terminal of the card itself stays: unlinked, that
+    /// terminal would run on without its session on the card.
+    private var unlinkSessionItems: [CardActionItem] {
+        guard card.link.sessionLink != nil, card.link.tmuxLink == nil else { return [] }
+        let cardId = card.id
+        return [CardActionItem(
+            id: "session.unlink", title: "Unlink Claude Session", icon: "personalhotspot.slash",
+            kind: .perform { environment.detachSession(cardId) }
         )]
     }
 

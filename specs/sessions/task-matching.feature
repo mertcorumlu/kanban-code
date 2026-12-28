@@ -22,6 +22,11 @@ Feature: Matching open sessions to tasks
     And adding it creates a task attached to the session
     And dismissing it keeps it away
 
+  Scenario: A card unlinks its session
+    Given a task is attached to a session open outside Kanban
+    When I right-click the card and choose "Unlink Claude Session"
+    Then the session has no task
+
   Scenario: A detached session stays detached
     Given I detach a session from its task
     Then it is not matched to that task again unless I attach it by hand
