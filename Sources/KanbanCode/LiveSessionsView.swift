@@ -95,7 +95,6 @@ private struct LiveSessionRow: View {
 
     private var wideRow: some View {
         HStack(spacing: 12) {
-            statusDot
             VStack(alignment: .leading, spacing: 3) {
                 titleText
                 HStack(spacing: 8) {
@@ -120,10 +119,7 @@ private struct LiveSessionRow: View {
     /// Next to an open card the list can be as narrow as 280 points.
     private var narrowRow: some View {
         VStack(alignment: .leading, spacing: 6) {
-            HStack(spacing: 8) {
-                statusDot
-                titleText
-            }
+            titleText
             ProjectLabel(name: projectName).font(.app(.caption)).lineLimit(1)
             HStack(spacing: 6) {
                 statusText.fixedSize()
@@ -135,20 +131,12 @@ private struct LiveSessionRow: View {
         .frame(maxWidth: .infinity, alignment: .leading)
     }
 
-    private var statusDot: some View {
-        Circle()
-            .fill(session.isBusy ? Color.green : Color.orange)
-            .frame(width: 8, height: 8)
-            .accessibilityHidden(true)
-    }
-
     private var titleText: some View {
         Text(title).font(.app(.body, weight: .medium)).lineLimit(1)
     }
 
     private var statusText: some View {
-        Text(session.isBusy ? "Working" : "Waiting for you")
-            .font(.app(.caption)).foregroundStyle(session.isBusy ? .green : .orange)
+        AgentStateTag(assistant: .claude, state: session.agentState)
     }
 
     @ViewBuilder private var promptedText: some View {

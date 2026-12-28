@@ -21,7 +21,9 @@ struct LiveClaudeSessionsTests {
 
         let found = LiveClaudeSessions.scan(directory: dir, appDirectory: dir + "/app")
         #expect(found.map(\.id) == ["open"])
-        #expect(found.first?.isBusy == true)
+        #expect(found.first?.agentState == .coding)
+        try write("1.json", #"{"pid":\#(pid),"sessionId":"open","cwd":"/repo","kind":"interactive","status":"waiting","waitingFor":"input needed"}"#)
+        #expect(LiveClaudeSessions.scan(directory: dir, appDirectory: dir + "/app").first?.agentState == .asking)
         #expect(found.first?.promptedAt == Date(timeIntervalSince1970: 2))
         #expect(LiveClaudeSessions.scan(directory: dir + "/missing", appDirectory: dir + "/app").isEmpty)
     }
@@ -56,7 +58,8 @@ struct LiveClaudeSessionsTests {
         #expect(found["idle"]?.isRunning == false)
         #expect(found["idle"]?.name == "T")
         #expect(found["replying"]?.isInClaudeApp == true)
-        #expect(found["replying"]?.isBusy == true)
+        #expect(found["replying"]?.agentState == .coding)
+        #expect(found["idle"]?.agentState == .idle)
         #expect(found["replying"]?.isRunning == true)
     }
 

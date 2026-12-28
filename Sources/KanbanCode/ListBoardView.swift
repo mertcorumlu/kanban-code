@@ -856,6 +856,10 @@ private struct ListCardRowView: View {
                 }
             }
 
+            if let state = card.agentState, !card.showSpinner {
+                AgentStateTag(assistant: card.link.effectiveAssistant, state: state)
+            }
+
             if card.showSpinner {
                 ProgressView()
                     .controlSize(.small)

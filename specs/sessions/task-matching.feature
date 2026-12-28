@@ -31,6 +31,13 @@ Feature: Matching open sessions to tasks
     Given I detach a session from its task
     Then it is not matched to that task again unless I attach it by hand
 
+  Scenario: A card says what Claude is doing
+    Given a task whose Claude session is open
+    Then its tag reads "Coding" with a hopping icon while Claude works
+    And "Waiting for you" with a hopping icon while a question or permission prompt is on screen
+    And "Idle" with a still icon otherwise
+    And the icon stays still when the system asks for reduced motion
+
   Scenario: The model is asked only when something changed
     Given nothing changed in the tasks or the prompts of unattached sessions
     Then no model call is made

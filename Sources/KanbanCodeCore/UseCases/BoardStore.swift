@@ -538,6 +538,7 @@ public final class AppState: @unchecked Sendable {
         }
         // An idle session of the Claude app has no process and can be resumed.
         let running = Dictionary(liveSessions.filter { $0.pid != nil }.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
+        let agentStates = Dictionary(liveSessions.map { ($0.id, $0.agentState) }, uniquingKeysWith: { a, _ in a })
         let newCards = links.values.map { original in
             var link = original
             var owner: CardOwner?
@@ -595,7 +596,8 @@ public final class AppState: @unchecked Sendable {
                     openElsewhere: owner == nil ? link.sessionLink.flatMap { running[$0.sessionId] } : nil),
                 lazeAgent: owner != nil
                     ? peerCards[link.id]?.lazeAgent
-                    : link.sessionLink.flatMap { lazeAgents[$0.sessionId] }
+                    : link.sessionLink.flatMap { lazeAgents[$0.sessionId] },
+                reportedAgentState: owner == nil ? link.sessionLink.flatMap { agentStates[$0.sessionId] } : nil
             )
         }
         let cardsChanged = newCards != cards

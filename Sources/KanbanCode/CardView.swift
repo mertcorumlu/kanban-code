@@ -67,7 +67,9 @@ struct CardView: View {
 
             // Bottom row: badge + time + link indicators
             HStack(spacing: 6) {
-                if card.link.cardLabel == .session {
+                if let state = card.agentState {
+                    AgentStateTag(assistant: card.link.effectiveAssistant, state: state)
+                } else if card.link.cardLabel == .session {
                     AssistantIcon(assistant: card.link.effectiveAssistant)
                         .frame(width: CGFloat(14).scaled, height: CGFloat(14).scaled)
                         .foregroundStyle(Color.primary.opacity(0.4))
@@ -78,6 +80,7 @@ struct CardView: View {
                 Text(card.relativeTime)
                     .font(.app(.caption2))
                     .foregroundStyle(.tertiary)
+                    .lineLimit(1)
 
                 Spacer()
 
@@ -230,6 +233,15 @@ struct AssistantIcon: View {
         case .codex:
             guard let src = CodexIcon.menuImage else { return nil }
             return SessionIcon.resizedForMenu(src, to: size)
+        }
+    }
+
+    /// Template image in its own proportions, for views that scale it.
+    static func templateImage(for assistant: CodingAssistant) -> NSImage? {
+        switch assistant {
+        case .claude: SessionIcon.menuImage
+        case .gemini: geminiMenuImage(size: 32)
+        case .codex: CodexIcon.menuImage
         }
     }
 

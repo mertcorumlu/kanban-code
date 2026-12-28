@@ -1,5 +1,22 @@
 import Foundation
 
+/// What the assistant of a running session is doing.
+public enum AgentState: Sendable, Equatable {
+    case coding
+    /// A question or a permission prompt is on screen.
+    case asking
+    case idle
+
+    /// The `status` Claude Code writes in its session file.
+    init(claudeStatus: String?) {
+        self = switch claudeStatus {
+        case "busy": .coding
+        case "waiting": .asking
+        default: .idle
+        }
+    }
+}
+
 /// A Claude Code session that is open right now, in any terminal or in the Claude app.
 public struct LiveClaudeSession: Identifiable, Sendable, Equatable {
     public let id: String // sessionId
@@ -8,19 +25,19 @@ public struct LiveClaudeSession: Identifiable, Sendable, Equatable {
     public let pid: Int32?
     public let cwd: String
     public let name: String?
-    public let isBusy: Bool
+    public let agentState: AgentState
     public let startedAt: Date
     /// When the user last entered a prompt.
     public let promptedAt: Date?
     public let isInClaudeApp: Bool
 
-    public init(id: String, pid: Int32?, cwd: String, name: String? = nil, isBusy: Bool = false,
+    public init(id: String, pid: Int32?, cwd: String, name: String? = nil, agentState: AgentState = .idle,
                 startedAt: Date = .distantPast, promptedAt: Date? = nil, isInClaudeApp: Bool = false) {
         self.id = id
         self.pid = pid
         self.cwd = cwd
         self.name = name
-        self.isBusy = isBusy
+        self.agentState = agentState
         self.startedAt = startedAt
         self.promptedAt = promptedAt
         self.isInClaudeApp = isInClaudeApp
@@ -85,7 +102,7 @@ public enum LiveClaudeSessions {
                   record.kind == nil || record.kind == "interactive" || appIds.contains(record.sessionId) else { continue }
             let session = LiveClaudeSession(
                 id: record.sessionId, pid: record.pid, cwd: record.cwd, name: record.name,
-                isBusy: record.status == "busy",
+                agentState: AgentState(claudeStatus: record.status),
                 startedAt: Date(timeIntervalSince1970: (record.startedAt ?? 0) / 1000),
                 promptedAt: record.promptedAt.map { Date(timeIntervalSince1970: $0 / 1000) },
                 isInClaudeApp: appIds.contains(record.sessionId))

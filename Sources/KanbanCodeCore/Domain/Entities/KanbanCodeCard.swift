@@ -39,6 +39,9 @@ public struct KanbanCodeCard: Identifiable, Sendable, Equatable {
     public let usageLimit: RemoteUsageLimit?
     /// The Laze agent that listens in its session, as its owner knows it.
     public let lazeAgent: RemoteLazeAgent?
+    /// What Claude Code itself says its open session is doing. Sharper than
+    /// `activityState`, which cannot tell a question from a finished turn.
+    public let reportedAgentState: AgentState?
 
     public init(
         link: Link,
@@ -50,7 +53,8 @@ public struct KanbanCodeCard: Identifiable, Sendable, Equatable {
         owner: CardOwner? = nil,
         usageLimit: RemoteUsageLimit? = nil,
         sessionStatus: CardSessionStatus? = nil,
-        lazeAgent: RemoteLazeAgent? = nil
+        lazeAgent: RemoteLazeAgent? = nil,
+        reportedAgentState: AgentState? = nil
     ) {
         self.id = link.id
         self.link = link
@@ -62,6 +66,7 @@ public struct KanbanCodeCard: Identifiable, Sendable, Equatable {
         self.owner = owner
         self.usageLimit = usageLimit
         self.lazeAgent = lazeAgent
+        self.reportedAgentState = reportedAgentState
         self.sessionStatus = sessionStatus
             ?? CardSessionStatus.of(link: link, moving: nil, report: nil, machineState: nil)
     }
@@ -76,12 +81,20 @@ public struct KanbanCodeCard: Identifiable, Sendable, Equatable {
         activityState == .activelyWorking
     }
 
-    /// Whether to show a spinner on the card: a turn, a start or a move in
-    /// flight, or other work on the card.
+    /// What the assistant is doing, for the tag on the card; nil when no
+    /// session is open.
+    public var agentState: AgentState? {
+        if let reportedAgentState { return reportedAgentState }
+        if isActivelyWorking { return .coding }
+        return hasRunningSession ? .idle : nil
+    }
+
+    /// Whether to show a spinner on the card: a start or a move in flight, or
+    /// other work on the card. A turn shows in the `agentState` tag instead.
     public var showSpinner: Bool {
         switch sessionStatus {
         case .starting, .moving: return true
-        default: return isActivelyWorking || link.isLaunching == true || isBusy
+        default: return link.isLaunching == true || isBusy
         }
     }
 
@@ -89,7 +102,7 @@ public struct KanbanCodeCard: Identifiable, Sendable, Equatable {
     /// session running. A live session (a rush host whose agent stopped
     /// after idling counts) needs no start.
     public var showsStartButton: Bool {
-        column == .backlog && !showSpinner && !hasRunningSession && !sessionStatus.isOpenElsewhere
+        column == .backlog && !showSpinner && !isActivelyWorking && !hasRunningSession && !sessionStatus.isOpenElsewhere
     }
 
     /// Whether the card's session runs: its tmux session is alive.
