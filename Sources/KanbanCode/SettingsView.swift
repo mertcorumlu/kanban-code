@@ -49,6 +49,18 @@ enum EditorDiscovery {
         }
     }
 
+    /// The editor used until the user picks one: the first known one on this Mac.
+    static let defaultBundleId = knownEditors.map(\.bundleId).first(where: isInstalled) ?? "com.apple.TextEdit"
+
+    private static func isInstalled(_ bundleId: String) -> Bool {
+        NSWorkspace.shared.urlForApplication(withBundleIdentifier: bundleId) != nil
+    }
+
+    /// The chosen editor, or the default one when the chosen one is not on this Mac.
+    static func resolve(_ bundleId: String) -> String {
+        isInstalled(bundleId) ? bundleId : defaultBundleId
+    }
+
     /// CLI names for editors — used to open the correct folder as project root.
     /// NSWorkspace.open alone can't do this for already-running editors.
     /// CLI commands and extra flags for editors.
@@ -63,6 +75,7 @@ enum EditorDiscovery {
 
     /// Open a path in the editor with the given bundle ID.
     static func open(path: String, bundleId: String) {
+        let bundleId = resolve(bundleId)
         // Try CLI first — the only reliable way to tell an already-running editor
         // to open a specific directory as project root
         if let entry = cliCommands[bundleId] {
@@ -71,9 +84,23 @@ enum EditorDiscovery {
             process.arguments = [entry.command] + entry.extraArgs + [path]
             process.standardOutput = FileHandle.nullDevice
             process.standardError = FileHandle.nullDevice
-            if (try? process.run()) != nil { return }
+            // The launch succeeds even when the command is missing, only the exit status tells.
+            process.terminationHandler = { finished in
+                guard finished.terminationStatus != 0 else { return }
+                KanbanCodeLog.warn("editor", "\(entry.command) exited with \(finished.terminationStatus), opening the app instead")
+                openWithWorkspace(path: path, bundleId: bundleId)
+            }
+            do {
+                try process.run()
+                return
+            } catch {
+                KanbanCodeLog.warn("editor", "Could not run \(entry.command): \(error)")
+            }
         }
-        // Fallback to NSWorkspace
+        openWithWorkspace(path: path, bundleId: bundleId)
+    }
+
+    private static func openWithWorkspace(path: String, bundleId: String) {
         let url = URL(fileURLWithPath: path)
         if let appURL = NSWorkspace.shared.urlForApplication(withBundleIdentifier: bundleId) {
             NSWorkspace.shared.open(
@@ -856,7 +883,7 @@ struct GeneralSettingsView: View {
     let ghAvailable: Bool
     let tmuxAvailable: Bool
 
-    @AppStorage("preferredEditorBundleId") private var editorBundleId: String = "dev.zed.Zed"
+    @AppStorage("preferredEditorBundleId") private var editorBundleId: String = EditorDiscovery.defaultBundleId
     @AppStorage("uiTextSize") private var uiTextSize: Int = 1
     @AppStorage("sessionDetailFontSize") private var sessionDetailFontSize: Double = Double(TerminalCache.defaultFontSize)
     @State private var installedEditors: [EditorDiscovery.Editor] = []

@@ -72,7 +72,7 @@ struct CardDetailView: View {
     @Binding var isExpanded: Bool
     @Binding var isDroppingImage: Bool
 
-    @AppStorage("preferredEditorBundleId") private var editorBundleId: String = "dev.zed.Zed"
+    @AppStorage("preferredEditorBundleId") private var editorBundleId: String = EditorDiscovery.defaultBundleId
     @AppStorage("sessionDetailFontSize") private var sessionDetailFontSize: Double = 12
     @AppStorage("preferChatView") private var preferChatView = false
 

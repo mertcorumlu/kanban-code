@@ -145,7 +145,7 @@ struct ContentView: View {
     }
     @State var detailTab: DetailTab = .terminal
     @State var actionsMenuProvider = ActionsMenuProvider()
-    @AppStorage("preferredEditorBundleId") var editorBundleId: String = "dev.zed.Zed"
+    @AppStorage("preferredEditorBundleId") var editorBundleId: String = EditorDiscovery.defaultBundleId
     @AppStorage("selectedProject") var selectedProjectPersisted: String = ""
     @AppStorage("defaultAssistant") var defaultAssistantRaw: String = CodingAssistant.claude.rawValue
     var defaultAssistant: CodingAssistant {
