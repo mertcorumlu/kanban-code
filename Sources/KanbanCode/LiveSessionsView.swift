@@ -82,13 +82,22 @@ private struct LiveSessionRow: View {
     }
 
     var body: some View {
+        ViewThatFits(in: .horizontal) {
+            wideRow
+            narrowRow
+        }
+        .padding(12)
+        .background(Color.primary.opacity(0.05), in: RoundedRectangle(cornerRadius: 10))
+        .overlay(RoundedRectangle(cornerRadius: 10).strokeBorder(isSelected ? Color.accentColor : .clear, lineWidth: 1.5))
+        .contentShape(Rectangle())
+        .onTapGesture { if let card { onOpen(card.id) } }
+    }
+
+    private var wideRow: some View {
         HStack(spacing: 12) {
-            Circle()
-                .fill(session.isBusy ? Color.green : Color.orange)
-                .frame(width: 8, height: 8)
-                .accessibilityHidden(true)
+            statusDot
             VStack(alignment: .leading, spacing: 3) {
-                Text(title).font(.app(.body, weight: .medium)).lineLimit(1)
+                titleText
                 HStack(spacing: 8) {
                     ProjectLabel(name: projectName).layoutPriority(1)
                     Text(place).foregroundStyle(.secondary).truncationMode(.middle)
@@ -97,22 +106,56 @@ private struct LiveSessionRow: View {
                 .font(.app(.caption))
                 .lineLimit(1)
             }
-            Spacer(minLength: 12)
+            // The ideal width decides when the narrow row takes over.
+            .frame(minWidth: 0, idealWidth: 240, maxWidth: .infinity, alignment: .leading)
             VStack(alignment: .trailing, spacing: 3) {
-                Text(session.isBusy ? "Working" : "Waiting for you")
-                    .font(.app(.caption)).foregroundStyle(session.isBusy ? .green : .orange)
-                if let prompted = session.promptedAt {
-                    Text(prompted, format: .relative(presentation: .named))
-                        .font(.app(.caption)).foregroundStyle(.tertiary)
-                }
+                statusText
+                promptedText
             }
+            .fixedSize()
             actions
         }
-        .padding(12)
-        .background(Color.primary.opacity(0.05), in: RoundedRectangle(cornerRadius: 10))
-        .overlay(RoundedRectangle(cornerRadius: 10).strokeBorder(isSelected ? Color.accentColor : .clear, lineWidth: 1.5))
-        .contentShape(Rectangle())
-        .onTapGesture { if let card { onOpen(card.id) } }
+    }
+
+    /// Next to an open card the list can be as narrow as 280 points.
+    private var narrowRow: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            HStack(spacing: 8) {
+                statusDot
+                titleText
+            }
+            ProjectLabel(name: projectName).font(.app(.caption)).lineLimit(1)
+            HStack(spacing: 6) {
+                statusText.fixedSize()
+                promptedText
+                Spacer(minLength: 0)
+                actions
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    private var statusDot: some View {
+        Circle()
+            .fill(session.isBusy ? Color.green : Color.orange)
+            .frame(width: 8, height: 8)
+            .accessibilityHidden(true)
+    }
+
+    private var titleText: some View {
+        Text(title).font(.app(.body, weight: .medium)).lineLimit(1)
+    }
+
+    private var statusText: some View {
+        Text(session.isBusy ? "Working" : "Waiting for you")
+            .font(.app(.caption)).foregroundStyle(session.isBusy ? .green : .orange)
+    }
+
+    @ViewBuilder private var promptedText: some View {
+        if let prompted = session.promptedAt {
+            Text(prompted, format: .relative(presentation: .named))
+                .font(.app(.caption)).foregroundStyle(.tertiary).lineLimit(1)
+        }
     }
 
     @ViewBuilder private var actions: some View {
