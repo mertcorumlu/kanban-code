@@ -39,6 +39,7 @@ struct BoardView: View {
     var onDropCard: (String, KanbanCodeColumn) -> Void = { _, _ in }
     var onMergeCards: (String, String) -> Void = { _, _ in }   // (sourceId, targetId)
     var onNewTask: () -> Void = {}
+    var onDismissSuggestion: (String) -> Void = { _ in }
     var onCardClicked: (String) -> Void = { _ in }
     var onColumnBackgroundClick: (KanbanCodeColumn) -> Void = { _ in }
 
@@ -185,6 +186,15 @@ struct BoardView: View {
         store.dispatch(.reorderPinnedCard(cardId: cardId, targetCardId: targetCardId, above: above))
     }
 
+    /// Suggested tasks of the project in view, with the folder each runs in.
+    private var suggestions: [(suggestion: TaskSuggestion, folder: String)] {
+        store.state.taskSuggestions.compactMap { suggestion in
+            guard let session = store.state.liveSessions.first(where: { $0.id == suggestion.sessionId }) else { return nil }
+            if let project = store.state.selectedProjectPath, !session.isIn(project: project) { return nil }
+            return (suggestion, (session.cwd as NSString).lastPathComponent)
+        }
+    }
+
     private var boardContent: some View {
         let descendantCounts = store.state.descendantCounts
         return ScrollViewReader { proxy in
@@ -196,6 +206,12 @@ struct BoardView: View {
                         DroppableColumnView(
                             column: column,
                             cards: store.state.unpinnedCards(in: column),
+                            suggestions: column == .backlog ? suggestions : [],
+                            onAddSuggestion: { suggestion in
+                                guard let session = store.state.liveSessions.first(where: { $0.id == suggestion.sessionId }) else { return }
+                                store.createTask(for: session, title: suggestion.title, summary: suggestion.summary)
+                            },
+                            onDismissSuggestion: onDismissSuggestion,
                             selectedCardId: Binding(
                                 get: { store.state.selectedCardId },
                                 set: { store.dispatch(.selectCard(cardId: $0)) }
@@ -271,7 +287,7 @@ struct BoardView: View {
         }
         // Empty board hint
         .overlay {
-            if store.state.filteredCards.isEmpty && !store.state.isLoading {
+            if store.state.filteredCards.isEmpty && !store.state.isLoading && suggestions.isEmpty {
                 VStack(spacing: 12) {
                     if let projectPath = store.state.selectedProjectPath {
                         let name = store.state.configuredProjects.first(where: { $0.path == projectPath })?.name
@@ -284,7 +300,7 @@ struct BoardView: View {
                             .font(.app(.title3))
                             .foregroundStyle(.secondary)
                     }
-                    Text("Create a new task to get going.")
+                    Text("Create a task. Open Claude sessions that work on it are attached to it.")
                         .font(.app(.caption))
                         .foregroundStyle(.tertiary)
 

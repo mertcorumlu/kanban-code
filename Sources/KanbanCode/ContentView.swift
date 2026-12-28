@@ -170,6 +170,7 @@ struct ContentView: View {
     @State var boxdAvailable = true
     @State var shouldFocusTerminal = false
     @State var keyMonitor: Any?
+    @State private var matchLoop: SessionTaskMatchLoop
 
     private var boardViewMode: BoardViewMode {
         BoardViewMode(rawValue: boardViewModeRaw) ?? .kanban
@@ -216,6 +217,7 @@ struct ContentView: View {
         let services = AppComposition.shared
         _store = State(initialValue: services.store)
         _orchestrator = State(initialValue: services.orchestrator)
+        _matchLoop = State(initialValue: SessionTaskMatchLoop(store: services.store))
         self.settingsStore = services.settingsStore
         self.assistantRegistry = services.assistantRegistry
         self.launcher = services.launcher
@@ -333,6 +335,7 @@ struct ContentView: View {
                 store.dispatch(.mergeCards(sourceId: sourceId, targetId: targetId))
             },
             onNewTask: { presentNewTask() },
+            onDismissSuggestion: { matchLoop.dismiss(sessionId: $0) },
             onCardClicked: { cardId in
                 if store.state.cards.first(where: { $0.id == cardId })?.link.tmuxLink != nil {
                     shouldFocusTerminal = true
@@ -1504,6 +1507,9 @@ struct ContentView: View {
             }
             .task(id: "subagent-command-bootstrap") {
                 await engine.monitorSubagentCommands()
+            }
+            .task(id: "session-task-matching") {
+                await matchLoop.run()
             }
             .task(id: "session-model-monitor") {
                 await engine.runSessionModelMonitor()

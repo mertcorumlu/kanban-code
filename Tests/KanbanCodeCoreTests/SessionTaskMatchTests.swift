@@ -1,0 +1,203 @@
+import Foundation
+import Testing
+@testable import KanbanCodeCore
+
+@Suite("Live Claude sessions")
+struct LiveClaudeSessionsTests {
+    @Test("Lists running interactive sessions and skips dead, headless and broken files")
+    func scan() throws {
+        let dir = NSTemporaryDirectory() + "live-sessions-\(UUID().uuidString)"
+        try FileManager.default.createDirectory(atPath: dir, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(atPath: dir) }
+        let pid = ProcessInfo.processInfo.processIdentifier
+        func write(_ name: String, _ text: String) throws {
+            try text.write(toFile: dir + "/" + name, atomically: true, encoding: .utf8)
+        }
+        try write("1.json", #"{"pid":\#(pid),"sessionId":"open","cwd":"/repo","kind":"interactive","status":"busy","startedAt":1000,"promptedAt":2000}"#)
+        try write("2.json", #"{"pid":99999999,"sessionId":"dead","cwd":"/repo","kind":"interactive"}"#)
+        try write("3.json", #"{"pid":\#(pid),"sessionId":"script","cwd":"/repo","kind":"headless"}"#)
+        try write("4.json", "{")
+        try write("1.abc.key", "secret")
+
+        let found = LiveClaudeSessions.scan(directory: dir)
+        #expect(found.map(\.id) == ["open"])
+        #expect(found.first?.isBusy == true)
+        #expect(found.first?.promptedAt == Date(timeIntervalSince1970: 2))
+        #expect(LiveClaudeSessions.scan(directory: dir + "/missing").isEmpty)
+    }
+
+    @Test("A folder that only starts with the project's name is another project")
+    func projectBoundary() {
+        #expect(LiveClaudeSession(id: "s", pid: 1, cwd: "/repo/sub").isIn(project: "/repo"))
+        #expect(!LiveClaudeSession(id: "s", pid: 1, cwd: "/repo-two").isIn(project: "/repo"))
+    }
+}
+
+@Suite("Session task matching")
+@MainActor
+struct SessionTaskMatchTests {
+    private final class Calls: @unchecked Sendable {
+        var inputs: [[SessionTaskMatcher.SessionInput]] = []
+    }
+
+    private struct Down: Error {}
+
+    private let pid = ProcessInfo.processInfo.processIdentifier
+
+    private func makeStore(_ links: [Link], sessions: [String] = ["s1"]) -> BoardStore {
+        let dir = NSTemporaryDirectory() + "match-\(UUID().uuidString)"
+        let coordination = CoordinationStore(basePath: dir)
+        let store = BoardStore(
+            effectHandler: EffectHandler(coordinationStore: coordination,
+                                         queuedPromptJournal: QueuedPromptJournal(basePath: dir)),
+            discovery: EmptyDiscovery(), coordinationStore: coordination)
+        store.dispatch(.reconciled(ReconciliationResult(
+            links: links,
+            sessions: sessions.map { Session(id: $0, projectPath: "/repo", jsonlPath: "/t/\($0).jsonl") },
+            activityMap: [:], tmuxSessions: [])))
+        return store
+    }
+
+    private func makeLoop(
+        _ store: BoardStore, live: [LiveClaudeSession], calls: Calls = Calls(),
+        answer: @escaping @Sendable ([SessionTaskMatcher.SessionInput]) throws -> [SessionTaskMatcher.Answer]
+    ) -> SessionTaskMatchLoop {
+        SessionTaskMatchLoop(
+            store: store, defaults: UserDefaults(suiteName: "match-\(UUID().uuidString)")!,
+            scan: { live }, readPrompts: { _ in CardPrompts(typed: ["fix the login"]) },
+            ask: { sessions, _ in calls.inputs.append(sessions); return try answer(sessions) })
+    }
+
+    private func session(_ id: String = "s1", cwd: String = "/repo") -> LiveClaudeSession {
+        LiveClaudeSession(id: id, pid: pid, cwd: cwd)
+    }
+
+    private func task(_ id: String = "card_1", project: String? = "/repo") -> Link {
+        Link(id: id, name: "Fix login", projectPath: project, column: .backlog, source: .manual)
+    }
+
+    @Test("A matched session is attached and its task moves to In Progress")
+    func attaches() async {
+        let store = makeStore([task()])
+        await makeLoop(store, live: [session()]) { _ in
+            [.init(session: "s1", task: "card_1", title: "Fix login", summary: "x")]
+        }.pass()
+        let link = store.state.links["card_1"]
+        #expect(link?.sessionLink?.sessionId == "s1")
+        #expect(link?.sessionLink?.sessionPath == "/t/s1.jsonl")
+        #expect(link?.boardColumn == .inProgress)
+        #expect(store.state.taskSuggestions.isEmpty)
+    }
+
+    @Test("A session is never given a task of another project, whatever the model says")
+    func otherProject() async {
+        let store = makeStore([task(project: "/other")])
+        await makeLoop(store, live: [session()]) { _ in
+            [.init(session: "s1", task: "card_1", title: "Fix login", summary: "x")]
+        }.pass()
+        #expect(store.state.links["card_1"]?.sessionLink == nil)
+        #expect(store.state.taskSuggestions.map(\.title) == ["Fix login"])
+    }
+
+    @Test("One task goes to one session")
+    func oneSessionPerTask() async {
+        let store = makeStore([task()], sessions: ["s1", "s2"])
+        await makeLoop(store, live: [session("s1"), session("s2")]) { _ in
+            ["s1", "s2"].map { .init(session: $0, task: "card_1", title: "T \($0)", summary: "x") }
+        }.pass()
+        #expect(store.state.links["card_1"]?.sessionLink?.sessionId == "s1")
+        #expect(store.state.taskSuggestions.map(\.sessionId) == ["s2"])
+    }
+
+    @Test("The model is asked again only when something changed")
+    func asksOnce() async {
+        let store = makeStore([task()])
+        let calls = Calls()
+        let loop = makeLoop(store, live: [session()], calls: calls) { _ in
+            [.init(session: "s1", task: nil, title: "Other work", summary: "x")]
+        }
+        await loop.pass()
+        await loop.pass(now: .now.addingTimeInterval(1000))
+        #expect(calls.inputs.count == 1)
+        store.dispatch(.createManualTask(task("card_2")))
+        await loop.pass(now: .now.addingTimeInterval(2000))
+        #expect(calls.inputs.count == 2)
+    }
+
+    @Test("A failed call is reported and tried again later")
+    func failure() async {
+        let store = makeStore([task()])
+        let calls = Calls()
+        let loop = makeLoop(store, live: [session()], calls: calls) { _ in throw Down() }
+        await loop.pass()
+        #expect(store.state.taskMatchingError != nil)
+        await loop.pass(now: .now.addingTimeInterval(100))
+        #expect(calls.inputs.count == 1)
+        await loop.pass(now: .now.addingTimeInterval(400))
+        #expect(calls.inputs.count == 2)
+    }
+
+    @Test("A dismissed suggestion stays away, and adding one creates an attached task")
+    func suggestions() async throws {
+        let store = makeStore([], sessions: ["s1", "s2"])
+        let loop = makeLoop(store, live: [session("s1"), session("s2")]) { inputs in
+            inputs.map { .init(session: $0.id, task: nil, title: "Work \($0.id)", summary: "x") }
+        }
+        await loop.pass()
+        #expect(store.state.taskSuggestions.count == 2)
+        loop.dismiss(sessionId: "s1")
+        store.createTask(for: session("s2"), title: "Work s2", summary: "x")
+        await loop.pass(now: .now.addingTimeInterval(1000))
+        #expect(store.state.taskSuggestions.isEmpty)
+        let card = try #require(store.state.links.values.first)
+        #expect(card.sessionLink?.sessionId == "s2")
+        #expect(card.boardColumn == .inProgress)
+    }
+
+    /// Asks the real model: `KANBAN_LIVE_MATCH=1 swift test --filter liveModel`.
+    @Test(.enabled(if: ProcessInfo.processInfo.environment["KANBAN_LIVE_MATCH"] != nil))
+    func liveModel() async throws {
+        let answers = try await SessionTaskMatcher.askClaude([
+            .init(id: "S1", name: nil, folder: "/shop", prompts: ["after signing in users bounce back to /login, find out why"], candidateTasks: ["T1"]),
+            .init(id: "S2", name: nil, folder: "/shop", prompts: ["upgrade tailwind to v4"], candidateTasks: ["T1"]),
+        ], [.init(id: "T1", title: "Fix login redirect loop", details: nil)])
+        #expect(answers.first { $0.session == "S1" }?.task == "T1")
+        let other = try #require(answers.first { $0.session == "S2" })
+        #expect(other.task == nil && !other.title.isEmpty)
+    }
+
+    /// Two tasks look alike and the newest prompts say nothing: the name decides.
+    @Test(.enabled(if: ProcessInfo.processInfo.environment["KANBAN_LIVE_MATCH"] != nil))
+    func liveModelUsesName() async throws {
+        let answers = try await SessionTaskMatcher.askClaude([
+            .init(id: "S1", name: "Shop accessibility audit", folder: "/shop",
+                  prompts: ["review all our pages and write a report", "did you update the report", "you there?"],
+                  candidateTasks: ["T1", "T2"]),
+        ], [.init(id: "T1", title: "Check performance audit", details: "check the audit and fix issues"),
+            .init(id: "T2", title: "Shop Accessibility Audit", details: "we have a full audit with issues. identify and fix.")])
+        #expect(answers.first?.task == "T2")
+    }
+
+    @Test("The model is told the session's name")
+    func sendsName() async {
+        let calls = Calls()
+        let named = LiveClaudeSession(id: "s1", pid: pid, cwd: "/repo", name: "Login audit")
+        await makeLoop(makeStore([task()]), live: [named], calls: calls) { _ in [] }.pass()
+        #expect(calls.inputs.first?.first?.name == "Login audit")
+    }
+
+    @Test("Reads the structured answer and reports an error answer")
+    func parse() throws {
+        let ok = #"{"is_error":false,"structured_output":{"sessions":[{"session":"s","task":null,"title":"T","summary":"S"}]}}"#
+        #expect(try SessionTaskMatcher.parse(ok, exitCode: 0) == [.init(session: "s", task: nil, title: "T", summary: "S")])
+        #expect(throws: SessionTaskMatcher.Failed.self) {
+            try SessionTaskMatcher.parse(#"{"is_error":true,"result":"Not logged in"}"#, exitCode: 1)
+        }
+        #expect(throws: SessionTaskMatcher.Failed.self) { try SessionTaskMatcher.parse("", exitCode: 1) }
+    }
+}
+
+private struct EmptyDiscovery: SessionDiscovery {
+    func discoverSessions() async throws -> [Session] { [] }
+    func discoverNewOrModified(since: Date) async throws -> [Session] { [] }
+}

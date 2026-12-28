@@ -13,7 +13,7 @@ Feature: Kanban Code Board Columns
     When I open the Kanban Code board
     Then I should see the following columns in order:
       | Column      | Description                                             |
-      | Backlog     | Tasks waiting to be started                             |
+      | Backlog     | Suggested tasks, then tasks waiting to be started       |
       | In Progress | Tasks with a session, working or waiting for the user   |
       | Testing     | Tasks with an open PR, or moved here by the user        |
       | Done        | Tasks whose PRs are merged, or moved here by the user   |

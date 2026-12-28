@@ -112,6 +112,11 @@ public struct Notice: Sendable, Equatable {
 @Observable
 public final class AppState: @unchecked Sendable {
     public var links: [String: Link] = [:] { didSet { cardInputsVersion &+= 1 } }  // cardId → Link
+    /// Claude Code sessions open now, in any terminal.
+    public var liveSessions: [LiveClaudeSession] = []
+    public var taskSuggestions: [TaskSuggestion] = []
+    /// Why the last attempt to match sessions to tasks failed.
+    public var taskMatchingError: String?
     public var sessions: [String: Session] = [:] { didSet { cardInputsVersion &+= 1 } }  // sessionId → Session
     public var activityMap: [String: ActivityState] = [:] { didSet { cardInputsVersion &+= 1 } }  // sessionId → activity
     /// sessionId → model the session is running now, e.g. "opus". Polled from
@@ -792,6 +797,9 @@ public enum Action: Sendable {
     case setCardPinned(cardId: String, isPinned: Bool)
     case setSelfCompactContextThreshold(cardId: String, thresholdTokens: Int?)
     case relinkSession(cardId: String, sessionLink: SessionLink)
+    case liveSessionsScanned([LiveClaudeSession])
+    case taskSuggestionsChanged([TaskSuggestion])
+    case taskMatchingFailed(String?)
     case sessionModelsScanned([String: String])
     /// What `LazeAgentDirectory` found: session id → Laze agent.
     case lazeAgentsLoaded([String: RemoteLazeAgent])
@@ -1476,10 +1484,31 @@ public enum Reducer {
                 "store",
                 "Relink: card=\(cardId.prefix(12)) session=\(sessionLink.sessionId.prefix(8))"
             )
+            // A parked task that gets its first session is being worked on.
+            if link.sessionLink == nil, link.column == .backlog {
+                link.column = .inProgress
+                link.manualOverrides.column = false
+                link.sortOrder = nil
+            }
             link.sessionLink = sessionLink
             link.updatedAt = .now
             state.links[cardId] = link
             return [.upsertLink(link)]
+
+        case .liveSessionsScanned(let live):
+            if state.liveSessions != live { state.liveSessions = live }
+            let ids = Set(state.unattachedLiveSessions.map(\.id))
+            let kept = state.taskSuggestions.filter { ids.contains($0.sessionId) }
+            if state.taskSuggestions != kept { state.taskSuggestions = kept }
+            return []
+
+        case .taskSuggestionsChanged(let suggestions):
+            if state.taskSuggestions != suggestions { state.taskSuggestions = suggestions }
+            return []
+
+        case .taskMatchingFailed(let error):
+            if state.taskMatchingError != error { state.taskMatchingError = error }
+            return []
 
         case .lazeAgentsLoaded(let agents):
             guard state.lazeAgents != agents else { return [] }

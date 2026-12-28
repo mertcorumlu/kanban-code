@@ -27,6 +27,9 @@ struct CardFramePreference: PreferenceKey {
 struct DroppableColumnView: View {
     let column: KanbanCodeColumn
     let cards: [KanbanCodeCard]
+    var suggestions: [(suggestion: TaskSuggestion, folder: String)] = []
+    var onAddSuggestion: (TaskSuggestion) -> Void = { _ in }
+    var onDismissSuggestion: (String) -> Void = { _ in }
     @Binding var selectedCardId: String?
     var dragState: DragState
     var canDropCard: (KanbanCodeCard, KanbanCodeColumn) -> Bool = { _, _ in true }
@@ -80,6 +83,12 @@ struct DroppableColumnView: View {
     var body: some View {
         ScrollView {
             LazyVStack(spacing: 8) {
+                ForEach(suggestions, id: \.suggestion.id) { item in
+                    TaskSuggestionCard(
+                        suggestion: item.suggestion, folder: item.folder,
+                        onAdd: { onAddSuggestion(item.suggestion) },
+                        onDismiss: { onDismissSuggestion(item.suggestion.id) })
+                }
                 ForEach(cards) { card in
                     let isMergeTarget = dragState.mergeTargetId == card.id
                     let canMerge: Bool = {
