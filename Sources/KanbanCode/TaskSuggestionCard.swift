@@ -10,8 +10,11 @@ struct TaskSuggestionCard: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
-            Label("Suggested · \(folder)", systemImage: "sparkles")
-                .font(.app(.caption)).foregroundStyle(.secondary).lineLimit(1)
+            HStack(spacing: 6) {
+                Label("Suggested", systemImage: "sparkles").foregroundStyle(.secondary)
+                ProjectLabel(name: folder)
+            }
+            .font(.app(.caption)).lineLimit(1)
             Text(suggestion.title).font(.app(.body, weight: .medium)).lineLimit(2)
             Text(suggestion.summary).font(.app(.caption)).foregroundStyle(.secondary).lineLimit(3)
             HStack {

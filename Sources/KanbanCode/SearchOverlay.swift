@@ -874,7 +874,7 @@ struct SearchCardRow: View {
                     if let project = card.projectName {
                         Text(project)
                             .font(.app(.caption))
-                            .foregroundStyle(.secondary)
+                            .foregroundStyle(Color(name: project))
                     }
 
                     CardBadgesRow(card: card)

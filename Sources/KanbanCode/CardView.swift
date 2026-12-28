@@ -51,9 +51,8 @@ struct CardView: View {
                         .layoutPriority(1)
                 }
                 if let projectName = card.projectName {
-                    Label(projectName, systemImage: "folder")
+                    ProjectLabel(name: projectName)
                         .font(.app(.caption))
-                        .foregroundStyle(.secondary)
                         .layoutPriority(2)
                 }
                 if let branch = card.link.worktreeLink?.branch {

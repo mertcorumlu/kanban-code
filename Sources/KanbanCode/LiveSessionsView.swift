@@ -69,6 +69,11 @@ private struct LiveSessionRow: View {
         card?.name ?? suggestion?.title ?? session.name ?? details?.displayTitle ?? "New session"
     }
 
+    private var projectName: String {
+        let path = session.cwd.range(of: "/.claude/worktrees/").map { String(session.cwd[..<$0.lowerBound]) } ?? session.cwd
+        return (path as NSString).lastPathComponent
+    }
+
     private var place: String {
         let path = (session.cwd as NSString).abbreviatingWithTildeInPath
         let folder = session.isInClaudeApp ? "Claude app · \(path)" : path
@@ -84,8 +89,12 @@ private struct LiveSessionRow: View {
                 .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 3) {
                 Text(title).font(.app(.body, weight: .medium)).lineLimit(1)
-                Text(place).font(.app(.caption)).foregroundStyle(.secondary)
-                    .lineLimit(1).truncationMode(.middle)
+                HStack(spacing: 8) {
+                    ProjectLabel(name: projectName).layoutPriority(1)
+                    Text(place).foregroundStyle(.secondary).truncationMode(.middle)
+                }
+                .font(.app(.caption))
+                .lineLimit(1)
             }
             Spacer(minLength: 12)
             VStack(alignment: .trailing, spacing: 3) {

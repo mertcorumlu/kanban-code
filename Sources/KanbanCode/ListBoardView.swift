@@ -896,9 +896,8 @@ private struct ListCardRowView: View {
                     CardBadgesRow(card: card)
 
                     if let projectName = card.projectName {
-                        Label(projectName, systemImage: "folder")
+                        ProjectLabel(name: projectName)
                             .font(.app(.caption2))
-                            .foregroundStyle(.secondary)
                             .lineLimit(1)
                     }
 

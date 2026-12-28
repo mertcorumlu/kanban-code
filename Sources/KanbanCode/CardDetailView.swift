@@ -1615,13 +1615,15 @@ struct CardDetailView: View {
                 .fixedSize()
             }
 
-            if let agent = card.lazeAgent {
+            if card.lazeAgent != nil || card.projectName != nil {
                 HStack(spacing: 8) {
-                    LazeAgentLabel(agent: agent, faceSize: CGFloat(16).scaled)
-                    if let projectName = card.projectName {
-                        Label(projectName, systemImage: "folder")
+                    if let agent = card.lazeAgent {
+                        LazeAgentLabel(agent: agent, faceSize: CGFloat(16).scaled)
                     }
-                    if let branch = card.link.worktreeLink?.branch {
+                    if let projectName = card.projectName {
+                        ProjectLabel(name: projectName)
+                    }
+                    if card.lazeAgent != nil, let branch = card.link.worktreeLink?.branch {
                         Label(branch, systemImage: "arrow.triangle.branch")
                     }
                 }
