@@ -27,7 +27,7 @@ struct LiveSessionsView: View {
                         details: state.sessions[session.id],
                         card: cards[session.id],
                         suggestion: suggestions[session.id],
-                        openTasks: cards[session.id] == nil ? state.openTasks : [],
+                        openTasks: state.openTasks,
                         isSelected: cards[session.id].map { $0.id == state.selectedCardId } ?? false,
                         onOpen: { store.dispatch(.selectCard(cardId: $0)) },
                         onAttach: { store.attach(session, to: $0) },
@@ -163,6 +163,16 @@ private struct LiveSessionRow: View {
             Menu(card.boardColumn?.displayName ?? "Not on board") {
                 Button("Open") { onOpen(card.id) }
                 Button("Detach Session from Task") { onDetach(card.id) }
+                if !openTasks.isEmpty {
+                    Section("Move Session to") {
+                        ForEach(openTasks) { task in
+                            Button(task.name ?? "Untitled") {
+                                onDetach(card.id)
+                                onAttach(task.id)
+                            }
+                        }
+                    }
+                }
             }
             .fixedSize()
         } else {
