@@ -901,6 +901,8 @@ private struct ListCardRowView: View {
                             .lineLimit(1)
                     }
 
+                    if let tags = card.link.tags { TagChips(tags: tags) }
+
                     if let branch = card.link.worktreeLink?.branch {
                         Label(branch, systemImage: "arrow.triangle.branch")
                             .font(.app(.caption2))

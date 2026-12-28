@@ -10,10 +10,10 @@ struct NewTaskDialog: View {
     /// `globalRemoteSettings` is ignored.
     var remoteOptions: RemoteLaunchOptions?
     var enabledAssistants: [CodingAssistant] = CodingAssistant.allCases
-    /// (prompt, projectPath, title, startImmediately, images) — creates task without an assistant set
-    var onCreate: (String, String?, String?, Bool, [ImageAttachment]) -> Void = { _, _, _, _, _ in }
-    /// (prompt, projectPath, title, createWorktree, runRemotely, skipPermissions, commandOverride, images, assistant, apiServiceId, runtime): creates and launches directly (skips LaunchConfirmation). `runtime` is nil for the machine default.
-    var onCreateAndLaunch: (String, String?, String?, Bool, Bool, Bool, String?, [ImageAttachment], CodingAssistant, String?, SessionRuntime?) -> Void = { _, _, _, _, _, _, _, _, _, _, _ in }
+    /// (prompt, projectPath, title, startImmediately, images, tags) — creates task without an assistant set
+    var onCreate: (String, String?, String?, Bool, [ImageAttachment], [String]) -> Void = { _, _, _, _, _, _ in }
+    /// (prompt, projectPath, title, createWorktree, runRemotely, skipPermissions, commandOverride, images, assistant, apiServiceId, runtime, tags): creates and launches directly (skips LaunchConfirmation). `runtime` is nil for the machine default.
+    var onCreateAndLaunch: (String, String?, String?, Bool, Bool, Bool, String?, [ImageAttachment], CodingAssistant, String?, SessionRuntime?, [String]) -> Void = { _, _, _, _, _, _, _, _, _, _, _, _ in }
     /// Boxd machine the user picked. Called just before `onCreateAndLaunch`
     /// when the launch runs on boxd.
     var onMachineChoice: (BoxdMachineChoice) -> Void = { _ in }
@@ -32,6 +32,7 @@ struct NewTaskDialog: View {
     @FocusState private var titleFocused: Bool
     @State private var images: [ImageAttachment] = []
     @State private var title = ""
+    @State private var tags = ""
     @State private var selectedProjectPath: String = ""
     @State private var customPath = ""
     @State private var command = ""
@@ -60,6 +61,10 @@ struct NewTaskDialog: View {
                 .textFieldStyle(.roundedBorder)
                 .font(.app(.callout))
                 .focused($titleFocused)
+
+            TextField("Tags, separated by commas (optional)", text: $tags)
+                .textFieldStyle(.roundedBorder)
+                .font(.app(.callout))
 
             // Prompt
             PromptSection(
@@ -502,10 +507,11 @@ struct NewTaskDialog: View {
                 images,
                 selectedAssistant,
                 selectedServiceId,
-                runInPlan.visible && runInPlan.disabledReason == nil ? runtimeOverride : nil
+                runInPlan.visible && runInPlan.disabledReason == nil ? runtimeOverride : nil,
+                CardTags.parse(tags)
             )
         } else {
-            onCreate(prompt, proj, titleOrNil, false, images)
+            onCreate(prompt, proj, titleOrNil, false, images, CardTags.parse(tags))
         }
         isPresented = false
     }

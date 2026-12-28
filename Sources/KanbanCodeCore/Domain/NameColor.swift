@@ -1,6 +1,6 @@
 import Foundation
 
-/// The color of a project name: always the same for the same name, on
+/// The color of a project or tag name: always the same for the same name, on
 /// every Mac, since it comes from a seeded hash of the text and nothing else.
 /// (`String.hashValue` changes with every launch.)
 ///
@@ -44,5 +44,32 @@ public struct NameColor: Sendable, Equatable {
         return (gamma(4.0767416621 * l - 3.3077115913 * m + 0.2309699292 * s),
                 gamma(-1.2684380046 * l + 2.6097574011 * m - 0.3413193965 * s),
                 gamma(-0.0041960863 * l - 0.7034186147 * m + 1.7076147010 * s))
+    }
+}
+
+/// Tags as the user types them, cleaned up.
+public enum CardTags {
+    static let maxLength = 30
+
+    /// "#bug, UI ,bug" → ["bug", "UI"]
+    public static func parse(_ text: String) -> [String] {
+        normalized(text.components(separatedBy: CharacterSet(charactersIn: ",\n")))
+    }
+
+    public static func normalized(_ tags: [String]) -> [String] {
+        var seen = Set<String>()
+        return tags.compactMap { tag in
+            let clean = String(tag.trimmingCharacters(in: .whitespacesAndNewlines).drop { $0 == "#" }
+                .prefix(maxLength)).trimmingCharacters(in: .whitespacesAndNewlines)
+            return !clean.isEmpty && seen.insert(clean.lowercased()).inserted ? clean : nil
+        }
+    }
+}
+
+extension AppState {
+    /// Every tag in use, for the menus.
+    public var allTags: [String] {
+        CardTags.normalized(links.values.filter { !$0.isTombstone }.flatMap { $0.tags ?? [] }
+            .sorted { $0.localizedStandardCompare($1) == .orderedAscending })
     }
 }

@@ -2,8 +2,8 @@ import Foundation
 import Testing
 @testable import KanbanCodeCore
 
-@Suite("Name colors")
-struct NameColorTests {
+@Suite("Name colors and tags")
+struct NameColorAndTagTests {
     @Test("A name keeps its color across launches, and another seed changes it")
     func stable() {
         // Fixed values: a change here recolors every project of every user.
@@ -29,5 +29,22 @@ struct NameColorTests {
         // WCAG AA for text.
         #expect(colors.allSatisfy { (luminance($0.rgb(dark: true)) + 0.05) / (darkCard + 0.05) >= 4.5 })
         #expect(colors.allSatisfy { (lightCard + 0.05) / (luminance($0.rgb(dark: false)) + 0.05) >= 4.5 })
+    }
+
+    @Test("Tags are cleaned up, saved and synced")
+    func tags() throws {
+        #expect(CardTags.parse(" #bug, UI ,Bug,, # ") == ["bug", "UI"])
+
+        var state = AppState()
+        state.links["c"] = Link(id: "c", column: .backlog, source: .manual)
+        _ = Reducer.reduce(state: &state, action: .setCardTags(cardId: "c", tags: ["UI", "ui", " bug "]))
+        let link = try #require(state.links["c"])
+        #expect(link.tags == ["UI", "bug"])
+        #expect(state.allTags == ["bug", "UI"])
+        #expect(try JSONDecoder().decode(Link.self, from: JSONEncoder().encode(link)).tags == ["UI", "bug"])
+        #expect(LinkSync.changedSharedFields(link, Link(id: "c", column: .backlog, source: .manual)).contains("tags"))
+
+        _ = Reducer.reduce(state: &state, action: .setCardTags(cardId: "c", tags: []))
+        #expect(state.links["c"]?.tags == nil)
     }
 }

@@ -838,7 +838,7 @@ private struct CardSearchIndexItem {
             .joined(separator: " ")
         let firstPrompt = card.session?.firstPrompt ?? ""
         let promptBody = card.link.promptBody.flatMap { $0 == firstPrompt ? nil : $0 } ?? ""
-        other = "\(card.link.projectPath ?? "") \(firstPrompt) \(promptBody) \(card.link.sessionLink?.sessionId ?? "") \(card.link.id) \(prText)".lowercased()
+        other = "\(card.link.projectPath ?? "") \(firstPrompt) \(promptBody) \(card.link.sessionLink?.sessionId ?? "") \(card.link.id) \(prText) \((card.link.tags ?? []).joined(separator: " "))".lowercased()
         titleWords = title.split { !$0.isLetter && !$0.isNumber }.map(String.init)
         projectWords = project.split { !$0.isLetter && !$0.isNumber }.map(String.init)
         isActiveColumn = [.inProgress, .waiting, .inReview, .done].contains(card.column)

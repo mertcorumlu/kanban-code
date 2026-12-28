@@ -93,6 +93,32 @@ struct CardActionCatalogTests {
         )
     }
 
+    @Test("A task can be given tags")
+    func tags() throws {
+        let r = Recorder()
+        var set: [String] = []
+        var environment = Self.environment(r)
+        environment.allTags = ["bug", "UI"]
+        environment.setTags = { _, tags in set = tags }
+        let link = Link(id: "fresh", column: .backlog, source: .manual, tags: ["Bug"])
+        let items = CardActionCatalog(
+            card: KanbanCodeCard(link: link), actions: Self.actions(r),
+            environment: environment
+        ).sections.joined()
+        func child(_ id: String, _ childId: String) throws -> CardActionItem {
+            let item = try #require(items.first { $0.id == id })
+            guard case .submenu(let children) = item.kind else { throw CancellationError() }
+            return try #require(children.first { $0.id == childId })
+        }
+        func run(_ item: CardActionItem) { if case .perform(let run) = item.kind { run() } }
+
+        #expect(try child("tags", "tags.bug").isChecked)
+        run(try child("tags", "tags.UI"))
+        #expect(set == ["Bug", "UI"])
+        run(try child("tags", "tags.bug"))
+        #expect(set.isEmpty)
+    }
+
     @Test("the palette reaches every action of CardActionsMenuActions")
     func paletteCoversEveryMenuAction() {
         let r = Recorder()

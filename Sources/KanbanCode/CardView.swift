@@ -63,6 +63,8 @@ struct CardView: View {
             }
             .lineLimit(1)
 
+            if let tags = card.link.tags { TagChips(tags: tags) }
+
             // Bottom row: badge + time + link indicators
             HStack(spacing: 6) {
                 if card.link.cardLabel == .session {

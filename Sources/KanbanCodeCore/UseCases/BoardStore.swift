@@ -794,6 +794,7 @@ public enum Action: Sendable {
     case resumeCard(cardId: String)
     case moveCard(cardId: String, to: KanbanCodeColumn)
     case renameCard(cardId: String, name: String)
+    case setCardTags(cardId: String, tags: [String])
     case setCardPinned(cardId: String, isPinned: Bool)
     case setSelfCompactContextThreshold(cardId: String, thresholdTokens: Int?)
     case relinkSession(cardId: String, sessionLink: SessionLink)
@@ -1408,6 +1409,14 @@ public enum Reducer {
             }
             effects += RushSessionTitle.reduce(state: state, before: before, after: link, force: true)
             return effects
+
+        case .setCardTags(let cardId, let tags):
+            guard var link = state.links[cardId] else { return [] }
+            let clean = CardTags.normalized(tags)
+            link.tags = clean.isEmpty ? nil : clean
+            link.updatedAt = .now
+            state.links[cardId] = link
+            return [.upsertLink(link)]
 
         case .setCardPinned(let cardId, let isPinned):
             guard var link = state.links[cardId] else { return [] }
@@ -2511,6 +2520,7 @@ public enum Reducer {
             if target.projectPath == nil { target.projectPath = source.projectPath }
             if target.name == nil { target.name = source.name }
             if target.promptBody == nil { target.promptBody = source.promptBody }
+            if let tags = source.tags { target.tags = CardTags.normalized((target.tags ?? []) + tags) }
             if target.pinnedAt == nil {
                 target.pinnedAt = source.pinnedAt
                 target.pinnedSortOrder = source.pinnedSortOrder
@@ -2815,6 +2825,7 @@ public enum Reducer {
                         continue
                     }
                     link.parentCardId = existing.parentCardId
+                    link.tags = existing.tags
                     link.modelOverride = existing.modelOverride
                     link.runtime = existing.runtime
                     link.selfCompactContextThresholdTokens = existing.selfCompactContextThresholdTokens

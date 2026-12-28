@@ -54,6 +54,10 @@ struct CardActionEnvironment {
     var archivedConversationCount = 0
     /// Lists the card's archived conversations.
     var showArchivedConversations: (String) -> Void = { _ in }
+    /// Every tag in use on the board.
+    var allTags: [String] = []
+    var setTags: (_ cardId: String, _ tags: [String]) -> Void = { _, _ in }
+    var editTags: (String) -> Void = { _ in }
 
     @MainActor
     static func live(for card: KanbanCodeCard) -> CardActionEnvironment {
@@ -80,6 +84,11 @@ struct CardActionEnvironment {
             showArchivedConversations: { cardId in
                 NotificationCenter.default.post(
                     name: .kanbanCodeShowArchivedConversations, object: nil, userInfo: ["cardId": cardId])
+            },
+            allTags: AppComposition.shared.store.state.allTags,
+            setTags: { AppComposition.shared.store.dispatch(.setCardTags(cardId: $0, tags: $1)) },
+            editTags: { cardId in
+                NotificationCenter.default.post(name: .kanbanCodeEditTags, object: nil, userInfo: ["cardId": cardId])
             }
         )
     }
@@ -124,6 +133,7 @@ struct CardActionCatalog {
             discoverItems,
             cleanupItems,
             continueOnItems,
+            tagItems,
             moveToProjectItems,
             migrateItems,
             machineItems,
@@ -415,6 +425,22 @@ struct CardActionCatalog {
             id: "continueOn", title: "Continue on", icon: "arrow.right.arrow.left.circle",
             kind: .submenu(children)
         )]
+    }
+
+    private var tagItems: [CardActionItem] {
+        let cardId = card.id
+        let tags = card.link.tags ?? []
+        var children = environment.allTags.map { tag in
+            let isOn = tags.contains { $0.lowercased() == tag.lowercased() }
+            return CardActionItem(id: "tags.\(tag)", title: tag, isChecked: isOn, kind: .perform {
+                environment.setTags(cardId, isOn ? tags.filter { $0.lowercased() != tag.lowercased() } : tags + [tag])
+            })
+        }
+        children.append(CardActionItem(
+            id: "tags.edit", title: "Edit Tags...", dividerBefore: !children.isEmpty,
+            kind: .perform { environment.editTags(cardId) }
+        ))
+        return [CardActionItem(id: "tags", title: "Tags", icon: "tag", kind: .submenu(children))]
     }
 
     private var moveToProjectItems: [CardActionItem] {

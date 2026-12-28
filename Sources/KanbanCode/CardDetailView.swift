@@ -1615,7 +1615,7 @@ struct CardDetailView: View {
                 .fixedSize()
             }
 
-            if card.lazeAgent != nil || card.projectName != nil {
+            if card.lazeAgent != nil || card.projectName != nil || card.link.tags != nil {
                 HStack(spacing: 8) {
                     if let agent = card.lazeAgent {
                         LazeAgentLabel(agent: agent, faceSize: CGFloat(16).scaled)
@@ -1623,6 +1623,7 @@ struct CardDetailView: View {
                     if let projectName = card.projectName {
                         ProjectLabel(name: projectName)
                     }
+                    if let tags = card.link.tags { TagChips(tags: tags) }
                     if card.lazeAgent != nil, let branch = card.link.worktreeLink?.branch {
                         Label(branch, systemImage: "arrow.triangle.branch")
                     }

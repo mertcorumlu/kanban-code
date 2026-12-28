@@ -45,6 +45,7 @@ public enum LinkSync {
         SharedField("promptBody", \.promptBody),
         SharedField("promptImagePaths", \.promptImagePaths),
         SharedField("parentCardId", \.parentCardId),
+        SharedField("tags", \.tags),
         SharedField("modelOverride", \.modelOverride),
         SharedField("runtime", \.runtime),
         SharedField("selfCompactContextThresholdTokens", \.selfCompactContextThresholdTokens),

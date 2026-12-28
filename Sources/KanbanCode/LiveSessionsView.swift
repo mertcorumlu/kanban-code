@@ -92,6 +92,7 @@ private struct LiveSessionRow: View {
                 HStack(spacing: 8) {
                     ProjectLabel(name: projectName).layoutPriority(1)
                     Text(place).foregroundStyle(.secondary).truncationMode(.middle)
+                    if let tags = card?.tags { TagChips(tags: tags).layoutPriority(1) }
                 }
                 .font(.app(.caption))
                 .lineLimit(1)
