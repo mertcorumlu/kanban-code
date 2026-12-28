@@ -132,8 +132,10 @@ public final class SessionTaskMatchLoop {
 }
 
 extension Link {
-    /// Whether the model may give this task the session: same project.
+    /// Whether the model may give this task the session: same project, and the
+    /// user did not take the session off it before.
     func canTake(_ session: LiveClaudeSession) -> Bool {
+        if manualOverrides.dismissedSessions?.contains(session.id) == true { return false }
         guard let projectPath, !projectPath.isEmpty else { return true }
         return session.isIn(project: projectPath)
     }

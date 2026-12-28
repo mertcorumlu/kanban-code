@@ -797,6 +797,8 @@ public enum Action: Sendable {
     case setCardPinned(cardId: String, isPinned: Bool)
     case setSelfCompactContextThreshold(cardId: String, thresholdTokens: Int?)
     case relinkSession(cardId: String, sessionLink: SessionLink)
+    /// Takes the session off the card, for good.
+    case detachSession(cardId: String)
     case liveSessionsScanned([LiveClaudeSession])
     case taskSuggestionsChanged([TaskSuggestion])
     case taskMatchingFailed(String?)
@@ -1490,7 +1492,20 @@ public enum Reducer {
                 link.manualOverrides.column = false
                 link.sortOrder = nil
             }
+            link.manualOverrides.dismissedSessions?.removeAll { $0 == sessionLink.sessionId }
             link.sessionLink = sessionLink
+            link.updatedAt = .now
+            state.links[cardId] = link
+            return [.upsertLink(link)]
+
+        case .detachSession(let cardId):
+            guard var link = state.links[cardId], let sessionId = link.sessionLink?.sessionId else { return [] }
+            link.sessionLink = nil
+            link.manualOverrides.dismissedSessions = (link.manualOverrides.dismissedSessions ?? []) + [sessionId]
+            if link.boardColumn == .inProgress {
+                link.column = .backlog
+                link.sortOrder = nil
+            }
             link.updatedAt = .now
             state.links[cardId] = link
             return [.upsertLink(link)]

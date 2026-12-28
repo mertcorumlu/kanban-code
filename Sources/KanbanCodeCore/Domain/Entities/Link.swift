@@ -750,6 +750,9 @@ public struct ManualOverrides: Codable, Sendable, Equatable {
     /// while allowing other PRs to still be attached.
     public var dismissedPRs: [Int]?
 
+    /// Sessions the user took off this card. They are not matched to it again.
+    public var dismissedSessions: [String]?
+
     /// Byte offset into the session JSONL. Data before this point is ignored for branch discovery.
     /// Advances as incremental scanning processes new bytes.
     /// nil = no watermark (default). "Discover Branches" clears it.
@@ -797,6 +800,7 @@ public struct ManualOverrides: Codable, Sendable, Equatable {
         prLink = try c.decodeIfPresent(Bool.self, forKey: .prLink) ?? false
         issueLink = try c.decodeIfPresent(Bool.self, forKey: .issueLink) ?? false
         dismissedPRs = try c.decodeIfPresent([Int].self, forKey: .dismissedPRs)
+        dismissedSessions = try c.decodeIfPresent([String].self, forKey: .dismissedSessions)
         branchWatermark = try c.decodeIfPresent(Int.self, forKey: .branchWatermark)
     }
 }

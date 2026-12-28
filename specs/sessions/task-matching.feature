@@ -22,6 +22,10 @@ Feature: Matching open sessions to tasks
     And adding it creates a task attached to the session
     And dismissing it keeps it away
 
+  Scenario: A detached session stays detached
+    Given I detach a session from its task
+    Then it is not matched to that task again unless I attach it by hand
+
   Scenario: The model is asked only when something changed
     Given nothing changed in the tasks or the prompts of unattached sessions
     Then no model call is made

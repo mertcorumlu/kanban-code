@@ -3,11 +3,13 @@ import KanbanCodeCore
 
 enum BoardViewMode: String, CaseIterable {
     case kanban
+    case sessions
     case list
 
     var label: String {
         switch self {
         case .kanban: "Kanban"
+        case .sessions: "Active Sessions"
         case .list: "List"
         }
     }
@@ -15,6 +17,7 @@ enum BoardViewMode: String, CaseIterable {
     var icon: String {
         switch self {
         case .kanban: "square.split.2x1"
+        case .sessions: "terminal"
         case .list: "list.bullet"
         }
     }

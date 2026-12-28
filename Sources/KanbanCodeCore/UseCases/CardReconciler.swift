@@ -637,7 +637,8 @@ public enum CardReconciler {
         // card's terminal started. Only a card hosted on rush, which runs
         // Claude headless itself, may take one by the fuzzy rules below.
         let acceptsSession: (Link) -> Bool = { link in
-            !session.isHeadless
+            if link.manualOverrides.dismissedSessions?.contains(session.id) == true { return false }
+            return !session.isHeadless
                 || link.tmuxLink.map { RushSessionName.isRush($0.sessionName) } == true
         }
 

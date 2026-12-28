@@ -180,6 +180,8 @@ struct ContentView: View {
         Picker("View", selection: viewModePickerBinding) {
             ForEach(BoardViewMode.allCases, id: \.self) { mode in
                 Image(systemName: mode.icon)
+                    .help(mode.label)
+                    .accessibilityLabel(mode.label)
                     .tag(Optional(mode))
             }
         }
@@ -190,7 +192,7 @@ struct ContentView: View {
     /// Binding for the view mode picker — toggles between kanban and expanded+sidebar.
     private var viewModePickerBinding: Binding<BoardViewMode?> {
         Binding(
-            get: { isExpandedDetail ? .list : .kanban },
+            get: { isExpandedDetail ? .list : (boardViewMode == .sessions ? .sessions : .kanban) },
             set: { newMode in
                 guard let newMode else { return }
                 if newMode == .list {
@@ -752,7 +754,13 @@ struct ContentView: View {
             } else {
                 // Normal: kanban board with inspector.
                 // When a channel/DM is selected the inspector shows chat instead of card detail.
-                boardView
+                Group {
+                    if boardViewMode == .sessions {
+                        LiveSessionsView(store: store, onDismissSuggestion: { matchLoop.dismiss(sessionId: $0) })
+                    } else {
+                        boardView
+                    }
+                }
                     .ignoresSafeArea(edges: .top)
                     .detailInspector(isPresented: showInspector) { inspectorContent }
             }
@@ -2627,6 +2635,7 @@ struct ContentView: View {
     private enum NavDirection { case up, down, left, right, open }
 
     private func navigateCard(_ direction: NavDirection) {
+        if !isExpandedDetail, boardViewMode == .sessions { return }
         if isExpandedDetail {
             navigateSidebar(direction)
             return

@@ -1,0 +1,129 @@
+import SwiftUI
+import KanbanCodeCore
+import struct KanbanCodeCore.Link
+
+/// Every Claude Code session open on this Mac, with the task it works on.
+struct LiveSessionsView: View {
+    var store: BoardStore
+    var onDismissSuggestion: (String) -> Void
+
+    var body: some View {
+        let state = store.state
+        let cards = Dictionary(
+            state.links.values.compactMap { link in link.sessionLink.map { ($0.sessionId, link) } },
+            uniquingKeysWith: { a, b in a.boardColumn != nil ? a : b })
+        let suggestions = Dictionary(uniqueKeysWithValues: state.taskSuggestions.map { ($0.sessionId, $0) })
+        ScrollView {
+            LazyVStack(spacing: 8) {
+                if let error = state.taskMatchingError {
+                    Label("Could not match sessions to tasks: \(error)", systemImage: "exclamationmark.triangle")
+                        .font(.app(.caption))
+                        .foregroundStyle(.orange)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                }
+                ForEach(state.liveSessions) { session in
+                    LiveSessionRow(
+                        session: session,
+                        details: state.sessions[session.id],
+                        card: cards[session.id],
+                        suggestion: suggestions[session.id],
+                        openTasks: cards[session.id] == nil ? state.openTasks : [],
+                        isSelected: cards[session.id].map { $0.id == state.selectedCardId } ?? false,
+                        onOpen: { store.dispatch(.selectCard(cardId: $0)) },
+                        onAttach: { store.attach(session, to: $0) },
+                        onDetach: { store.dispatch(.detachSession(cardId: $0)) },
+                        onCreate: { title, summary in store.createTask(for: session, title: title, summary: summary) },
+                        onDismissSuggestion: { onDismissSuggestion(session.id) }
+                    )
+                }
+            }
+            .frame(maxWidth: 900)
+            .frame(maxWidth: .infinity)
+            .padding(.horizontal, 16)
+            .padding(.top, 60)
+            .padding(.bottom, 16)
+        }
+        .overlay {
+            if state.liveSessions.isEmpty {
+                ContentUnavailableView("No open Claude sessions", systemImage: "terminal",
+                                       description: Text("Start claude in any terminal and it shows up here."))
+            }
+        }
+    }
+}
+
+private struct LiveSessionRow: View {
+    let session: LiveClaudeSession
+    let details: Session?
+    let card: Link?
+    let suggestion: TaskSuggestion?
+    let openTasks: [Link]
+    let isSelected: Bool
+    let onOpen: (String) -> Void
+    let onAttach: (String) -> Void
+    let onDetach: (String) -> Void
+    let onCreate: (String, String?) -> Void
+    let onDismissSuggestion: () -> Void
+
+    private var title: String {
+        card?.name ?? suggestion?.title ?? session.name ?? details?.displayTitle ?? "New session"
+    }
+
+    private var place: String {
+        let folder = (session.cwd as NSString).abbreviatingWithTildeInPath
+        guard let branch = details?.gitBranch, !branch.isEmpty else { return folder }
+        return "\(folder) · \(branch)"
+    }
+
+    var body: some View {
+        HStack(spacing: 12) {
+            Circle()
+                .fill(session.isBusy ? Color.green : Color.orange)
+                .frame(width: 8, height: 8)
+                .accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 3) {
+                Text(title).font(.app(.body, weight: .medium)).lineLimit(1)
+                Text(place).font(.app(.caption)).foregroundStyle(.secondary)
+                    .lineLimit(1).truncationMode(.middle)
+            }
+            Spacer(minLength: 12)
+            VStack(alignment: .trailing, spacing: 3) {
+                Text(session.isBusy ? "Working" : "Waiting for you")
+                    .font(.app(.caption)).foregroundStyle(session.isBusy ? .green : .orange)
+                if let prompted = session.promptedAt {
+                    Text(prompted, format: .relative(presentation: .named))
+                        .font(.app(.caption)).foregroundStyle(.tertiary)
+                }
+            }
+            actions
+        }
+        .padding(12)
+        .background(Color.primary.opacity(0.05), in: RoundedRectangle(cornerRadius: 10))
+        .overlay(RoundedRectangle(cornerRadius: 10).strokeBorder(isSelected ? Color.accentColor : .clear, lineWidth: 1.5))
+        .contentShape(Rectangle())
+        .onTapGesture { if let card { onOpen(card.id) } }
+    }
+
+    @ViewBuilder private var actions: some View {
+        if let card {
+            Menu(card.boardColumn?.displayName ?? "Not on board") {
+                Button("Open") { onOpen(card.id) }
+                Button("Detach Session from Task") { onDetach(card.id) }
+            }
+            .fixedSize()
+        } else {
+            Menu("No task") {
+                Button("Create Task “\(title)”") { onCreate(title, suggestion?.summary) }
+                if suggestion != nil { Button("Dismiss Suggestion", action: onDismissSuggestion) }
+                if !openTasks.isEmpty {
+                    Section("Attach to") {
+                        ForEach(openTasks) { task in
+                            Button(task.name ?? "Untitled") { onAttach(task.id) }
+                        }
+                    }
+                }
+            }
+            .fixedSize()
+        }
+    }
+}

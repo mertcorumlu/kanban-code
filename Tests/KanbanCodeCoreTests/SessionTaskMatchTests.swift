@@ -154,6 +154,31 @@ struct SessionTaskMatchTests {
         #expect(card.boardColumn == .inProgress)
     }
 
+    @Test("A session taken off a task is not matched to it again")
+    func detach() async {
+        var link = task()
+        link.sessionLink = SessionLink(sessionId: "s1")
+        link.column = .inProgress
+        let store = makeStore([link])
+        store.dispatch(.detachSession(cardId: "card_1"))
+        #expect(store.state.links["card_1"]?.boardColumn == .backlog)
+        await makeLoop(store, live: [session()]) { _ in
+            [.init(session: "s1", task: "card_1", title: "Fix login", summary: "x")]
+        }.pass()
+        #expect(store.state.links["card_1"]?.sessionLink == nil)
+        // By hand it can go back.
+        store.attach(session(), to: "card_1")
+        #expect(store.state.links["card_1"]?.sessionLink?.sessionId == "s1")
+    }
+
+    @Test("The dismissed session survives saving")
+    func dismissedPersists() throws {
+        var overrides = ManualOverrides()
+        overrides.dismissedSessions = ["s1"]
+        let copy = try JSONDecoder().decode(ManualOverrides.self, from: JSONEncoder().encode(overrides))
+        #expect(copy.dismissedSessions == ["s1"])
+    }
+
     /// Asks the real model: `KANBAN_LIVE_MATCH=1 swift test --filter liveModel`.
     @Test(.enabled(if: ProcessInfo.processInfo.environment["KANBAN_LIVE_MATCH"] != nil))
     func liveModel() async throws {
