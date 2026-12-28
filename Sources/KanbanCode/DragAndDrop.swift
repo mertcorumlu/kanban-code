@@ -7,12 +7,30 @@ import struct KanbanCodeCore.Link
 class DragState {
     var draggingCard: KanbanCodeCard?
     var sourceColumn: KanbanCodeColumn?
-    /// Card ID the cursor is currently over (merge candidate).
-    var mergeTargetId: String?
     /// Drop insertion indicator for same-column reordering.
     var reorderTargetId: String?
     /// Whether to insert above (true) or below (false) the reorder target.
     var reorderAbove: Bool = true
+
+    /// Points the insertion indicator at the place a drop at `y` would take.
+    func updateReorderTarget(y: CGFloat, frames: [String: CGRect]) {
+        let slot = draggingCard.flatMap { Self.reorderSlot(y: y, frames: frames, dragging: $0.id) }
+        reorderTargetId = slot?.targetId
+        if let slot { reorderAbove = slot.above }
+    }
+
+    /// The card nearest to `y` and the side of it to insert at, so a drop
+    /// between two cards or below the last one counts too. Nil over the
+    /// dragged card itself.
+    static func reorderSlot(
+        y: CGFloat, frames: [String: CGRect], dragging: String
+    ) -> (targetId: String, above: Bool)? {
+        if let own = frames[dragging], own.minY <= y, y <= own.maxY { return nil }
+        func distance(_ frame: CGRect) -> CGFloat { max(frame.minY - y, y - frame.maxY, 0) }
+        let nearest = frames.filter { $0.key != dragging }
+            .min { (distance($0.value), $0.value.minY) < (distance($1.value), $1.value.minY) }
+        return nearest.map { ($0.key, y < $0.value.midY) }
+    }
 }
 
 /// Preference key to collect card frames within a column's coordinate space.
@@ -23,7 +41,7 @@ struct CardFramePreference: PreferenceKey {
     }
 }
 
-/// A column view that supports drag and drop (column move + card-to-card merge).
+/// A column view that supports drag and drop (column move + reorder).
 struct DroppableColumnView: View {
     let column: KanbanCodeColumn
     let cards: [KanbanCodeCard]
@@ -35,7 +53,6 @@ struct DroppableColumnView: View {
     var canDropCard: (KanbanCodeCard, KanbanCodeColumn) -> Bool = { _, _ in true }
     var isRefreshingBacklog: Bool = false
     var onMoveCard: (String, KanbanCodeColumn) -> Void = { _, _ in }
-    var onMergeCards: (String, String) -> Void = { _, _ in }   // (sourceId, targetId)
     var onReorderCard: (String, String, Bool) -> Void = { _, _, _ in }  // (cardId, targetCardId, above)
     var onRenameCard: (String, String) -> Void = { _, _ in }
     var onArchiveCard: (String) -> Void = { _ in }
@@ -74,9 +91,7 @@ struct DroppableColumnView: View {
 
     private var isCurrentDropAllowed: Bool {
         guard let draggingCard = dragState.draggingCard else { return true }
-        if dragState.sourceColumn == column || dragState.mergeTargetId != nil {
-            return true
-        }
+        if dragState.sourceColumn == column { return true }
         return canDropCard(draggingCard, column)
     }
 
@@ -90,37 +105,12 @@ struct DroppableColumnView: View {
                         onDismiss: { onDismissSuggestion(item.suggestion.id) })
                 }
                 ForEach(cards) { card in
-                    let isMergeTarget = dragState.mergeTargetId == card.id
-                    let canMerge: Bool = {
-                        guard let source = dragState.draggingCard, source.id != card.id else { return false }
-                        return Link.mergeBlocked(source: source.link, target: card.link) == nil
-                    }()
-
                     // Drop indicator above this card
                     if dragState.reorderTargetId == card.id && dragState.reorderAbove {
                         ReorderIndicator()
                     }
 
                     cardView(for: card)
-                    // Merge highlight
-                    .overlay(
-                        RoundedRectangle(cornerRadius: 8)
-                            .strokeBorder(
-                                isMergeTarget && canMerge ? Color.orange : Color.clear,
-                                lineWidth: 2
-                            )
-                    )
-                    .overlay(alignment: .top) {
-                        if isMergeTarget && canMerge {
-                            Text("Merge")
-                                .font(.app(.caption2).bold())
-                                .foregroundStyle(.white)
-                                .padding(.horizontal, 8)
-                                .padding(.vertical, 2)
-                                .background(Color.orange, in: Capsule())
-                                .offset(y: -10)
-                        }
-                    }
                     // Report frame in column coordinate space
                     .background { cardFrameReporter(for: card) }
                     .onDrag {
@@ -146,8 +136,8 @@ struct DroppableColumnView: View {
                     }
                 }
 
-                // Ghost card placeholder when dragging over this column (not merging)
-                if isTargeted, dragState.mergeTargetId == nil,
+                // Ghost card placeholder when dragging over this column
+                if isTargeted,
                    let dragging = dragState.draggingCard, dragState.sourceColumn != column {
                     VStack(alignment: .leading, spacing: 6) {
                         Text(dragging.displayTitle)
@@ -179,14 +169,14 @@ struct DroppableColumnView: View {
         .overlay(
             RoundedRectangle(cornerRadius: 12)
                 .stroke(
-                    isTargeted && dragState.mergeTargetId == nil
+                    isTargeted
                         ? (isCurrentDropAllowed ? Color.accentColor.opacity(0.5) : Color.red.opacity(0.55))
                         : Color.clear,
                     lineWidth: isTargeted ? 2 : 0
                 )
         )
         .overlay(alignment: .topTrailing) {
-            if isTargeted, dragState.mergeTargetId == nil, !isCurrentDropAllowed {
+            if isTargeted, !isCurrentDropAllowed {
                 InvalidDropBadge()
                     .padding(10)
             }
@@ -239,7 +229,6 @@ struct DroppableColumnView: View {
             isTargeted: $isTargeted,
             canDropCard: canDropCard,
             onMoveCard: onMoveCard,
-            onMergeCards: onMergeCards,
             onReorderCard: onReorderCard
         ))
         .simultaneousGesture(
@@ -248,7 +237,6 @@ struct DroppableColumnView: View {
             }
         )
         .animation(.easeInOut(duration: 0.15), value: isTargeted)
-        .animation(.easeInOut(duration: 0.15), value: dragState.mergeTargetId)
         .animation(.easeInOut(duration: 0.15), value: dragState.reorderTargetId)
         .sheet(isPresented: Binding(
             get: { renamingCardId.flatMap { displayedCardsById[$0] } != nil },
@@ -356,8 +344,7 @@ struct DroppableColumnView: View {
     }
 }
 
-/// Drop delegate that handles both column-level moves and card-to-card merges.
-/// Uses cursor position + stored card frames to detect merge targets.
+/// Drop delegate that reorders within a column and moves between columns.
 struct ColumnDropDelegate: DropDelegate {
     let column: KanbanCodeColumn
     let cards: [KanbanCodeCard]
@@ -366,7 +353,6 @@ struct ColumnDropDelegate: DropDelegate {
     @Binding var isTargeted: Bool
     let canDropCard: (KanbanCodeCard, KanbanCodeColumn) -> Bool
     let onMoveCard: (String, KanbanCodeColumn) -> Void
-    let onMergeCards: (String, String) -> Void
     let onReorderCard: (String, String, Bool) -> Void  // (cardId, targetCardId, above)
 
     private var isSameColumn: Bool {
@@ -381,7 +367,7 @@ struct ColumnDropDelegate: DropDelegate {
     func dropUpdated(info: DropInfo) -> DropProposal? {
         updateTargets(at: info.location)
         guard let sourceCard = dragState.draggingCard else { return nil }
-        if isSameColumn || dragState.mergeTargetId != nil || canDropCard(sourceCard, column) {
+        if isSameColumn || canDropCard(sourceCard, column) {
             return DropProposal(operation: .move)
         }
         return nil
@@ -389,7 +375,6 @@ struct ColumnDropDelegate: DropDelegate {
 
     func dropExited(info: DropInfo) {
         isTargeted = false
-        dragState.mergeTargetId = nil
         dragState.reorderTargetId = nil
     }
 
@@ -397,20 +382,11 @@ struct ColumnDropDelegate: DropDelegate {
         defer {
             dragState.draggingCard = nil
             dragState.sourceColumn = nil
-            dragState.mergeTargetId = nil
             dragState.reorderTargetId = nil
             isTargeted = false
         }
 
         guard let sourceCard = dragState.draggingCard else { return false }
-
-        // Check if we're merging onto a card
-        if let targetId = dragState.mergeTargetId,
-           let targetCard = cards.first(where: { $0.id == targetId }),
-           Link.mergeBlocked(source: sourceCard.link, target: targetCard.link) == nil {
-            onMergeCards(sourceCard.id, targetId)
-            return true
-        }
 
         // Same-column reorder
         if isSameColumn, let targetId = dragState.reorderTargetId, targetId != sourceCard.id {
@@ -426,59 +402,11 @@ struct ColumnDropDelegate: DropDelegate {
     }
 
     private func updateTargets(at location: CGPoint) {
-        guard let source = dragState.draggingCard else {
-            dragState.mergeTargetId = nil
-            dragState.reorderTargetId = nil
-            return
-        }
-
         if isSameColumn {
-            // Same-column: detect reorder position
-            updateReorderTarget(at: location, source: source)
+            dragState.updateReorderTarget(y: location.y, frames: cardFrames)
         } else {
-            // Cross-column: detect merge target
-            updateMergeTarget(at: location, source: source)
+            dragState.reorderTargetId = nil
         }
-    }
-
-    private func updateReorderTarget(at location: CGPoint, source: KanbanCodeCard) {
-        // Find the nearest card and whether cursor is in upper or lower half
-        for (cardId, frame) in cardFrames {
-            guard cardId != source.id, frame.contains(location) else { continue }
-
-            // Check if this is a valid merge target — merge takes priority over reorder
-            if let targetCard = cards.first(where: { $0.id == cardId }),
-               Link.mergeBlocked(source: source.link, target: targetCard.link) == nil {
-                dragState.mergeTargetId = cardId
-                dragState.reorderTargetId = nil
-                return
-            }
-
-            // Otherwise reorder
-            let midY = frame.midY
-            dragState.mergeTargetId = nil
-            dragState.reorderTargetId = cardId
-            dragState.reorderAbove = location.y < midY
-            return
-        }
-        dragState.mergeTargetId = nil
-        dragState.reorderTargetId = nil
-    }
-
-    private func updateMergeTarget(at location: CGPoint, source: KanbanCodeCard) {
-        dragState.reorderTargetId = nil
-
-        for (cardId, frame) in cardFrames {
-            guard cardId != source.id, frame.contains(location) else { continue }
-            guard let targetCard = cards.first(where: { $0.id == cardId }),
-                  Link.mergeBlocked(source: source.link, target: targetCard.link) == nil else {
-                dragState.mergeTargetId = nil
-                return
-            }
-            dragState.mergeTargetId = cardId
-            return
-        }
-        dragState.mergeTargetId = nil
     }
 }
 

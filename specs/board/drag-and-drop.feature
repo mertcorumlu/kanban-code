@@ -69,6 +69,18 @@ Feature: Drag and Drop
     And the new order should persist
     And the same order should be shown in both board and list view
 
+  @unit
+  Scenario: Dropping a task on another one never merges them
+    Given "Backlog" has the tasks "A" and "B"
+    When I drop "B" on "A"
+    Then "B" should be placed above or below "A"
+    And both tasks should still exist
+
+  @unit
+  Scenario: A drop between or below cards counts
+    When I drop a card between two cards, or below the last one
+    Then it should be placed next to the nearest card
+
   Scenario: A reorder is not undone by a reconcile already in flight
     Given background reconciliation read the board before the drag
     When I drag a card to a new position within its column

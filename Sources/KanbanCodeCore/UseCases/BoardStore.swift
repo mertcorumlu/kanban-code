@@ -676,10 +676,10 @@ public final class AppState: @unchecked Sendable {
             let sorted = (indicesByColumn[column] ?? []).sorted { i, j in
                 let a = sortKeys[i], b = sortKeys[j]
                 switch (a.order, b.order) {
-                case (let x?, let y?): return x < y
+                case (let x?, let y?) where x != y: return x < y
                 case (_?, nil): return true
                 case (nil, _?): return false
-                case (nil, nil):
+                default:
                     if a.time != b.time { return a.time > b.time }
                     return a.id < b.id
                 }
