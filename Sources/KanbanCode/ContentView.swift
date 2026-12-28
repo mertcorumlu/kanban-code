@@ -1062,6 +1062,11 @@ struct ContentView: View {
             )) {
                 if let cardId = showAddLinkCardId {
                     AddLinkPopover(
+                        sessions: store.state.linkableSessions(for: cardId),
+                        onAddSession: { sessionId in
+                            store.linkSession(sessionId, to: cardId)
+                            showAddLinkCardId = nil
+                        },
                         onAddBranch: { branch in
                             store.dispatch(.addBranchToCard(cardId: cardId, branch: branch))
                             showAddLinkCardId = nil

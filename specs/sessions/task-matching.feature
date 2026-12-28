@@ -27,6 +27,12 @@ Feature: Matching open sessions to tasks
     When I right-click the card and choose "Unlink Claude Session"
     Then the session has no task
 
+  Scenario: A card is linked to a session by hand
+    Given a task with no terminal of its own
+    When I choose "Add Link", then "Session", and pick an open or closed Claude session
+    Then the task has that session
+    And the task that had the session before has none
+
   Scenario: A detached session stays detached
     Given I detach a session from its task
     Then it is not matched to that task again unless I attach it by hand

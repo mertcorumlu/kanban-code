@@ -225,6 +225,43 @@ struct SessionTaskMatchTests {
         #expect(store.state.links["card_1"]?.sessionLink?.sessionId == "s1")
     }
 
+    @Test("Linking a session by hand takes it off the task that had it")
+    func linkByHand() {
+        var wrong = task("card_wrong")
+        wrong.sessionLink = SessionLink(sessionId: "s1")
+        var terminal = task("card_terminal")
+        terminal.sessionLink = SessionLink(sessionId: "s2")
+        terminal.tmuxLink = TmuxLink(sessionName: "t")
+        let store = makeStore([task(), wrong, terminal], sessions: ["s1", "s2"])
+        store.dispatch(.liveSessionsScanned([session("s1"), session("s2")]))
+
+        #expect(store.state.linkableSessions(for: "card_1").map(\.id) == ["s1"])
+        #expect(store.state.linkableSessions(for: "card_1").first?.currentCard == "Fix login")
+        #expect(store.state.linkableSessions(for: "card_terminal").isEmpty)
+
+        store.linkSession("s2", to: "card_1")
+        #expect(store.state.links["card_1"]?.sessionLink == nil)
+        store.linkSession("s1", to: "card_1")
+        #expect(store.state.links["card_1"]?.sessionLink?.sessionId == "s1")
+        #expect(store.state.links["card_wrong"]?.sessionLink == nil)
+        #expect(store.state.linkableSessions(for: "card_1").isEmpty)
+    }
+
+    @Test("Closed sessions can be linked too, after the open ones, without scripts")
+    func linkClosedSession() {
+        let store = makeStore([task()], sessions: [])
+        func closed(_ id: String, at time: Double, entrypoint: String? = nil) -> Session {
+            Session(id: id, projectPath: "/repo", messageCount: 2,
+                    modifiedTime: Date(timeIntervalSince1970: time), entrypoint: entrypoint)
+        }
+        store.dispatch(.reconciled(ReconciliationResult(
+            links: [task()],
+            sessions: [closed("old", at: 1), closed("new", at: 2), closed("script", at: 3, entrypoint: Session.headlessEntrypoint)],
+            activityMap: [:], tmuxSessions: [])))
+        store.dispatch(.liveSessionsScanned([session("s1")]))
+        #expect(store.state.linkableSessions(for: "card_1").map(\.id) == ["s1", "new", "old"])
+    }
+
     @Test("The dismissed session survives saving")
     func dismissedPersists() throws {
         var overrides = ManualOverrides()

@@ -302,6 +302,8 @@ struct CardDetailView: View {
         .frame(maxWidth: .infinity)
         .sheet(isPresented: $showAddLink) {
             AddLinkPopover(
+                sessions: AppComposition.shared.store.state.linkableSessions(for: card.id),
+                onAddSession: { AppComposition.shared.store.linkSession($0, to: card.id); showAddLink = false },
                 onAddBranch: { onAddBranch($0); showAddLink = false },
                 onAddIssue: { onAddIssue($0); showAddLink = false },
                 onAddPR: { onAddPR($0); showAddLink = false }

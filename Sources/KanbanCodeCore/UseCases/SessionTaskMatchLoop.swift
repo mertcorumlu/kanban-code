@@ -173,7 +173,58 @@ extension AppState {
     }
 }
 
+/// A session the user can link to a card by hand.
+public struct LinkableSession: Identifiable, Sendable, Equatable {
+    public let id: String
+    public let title: String
+    public let folder: String
+    public let isOpen: Bool
+    /// The card that has the session now, and loses it.
+    public let currentCard: String?
+}
+
+extension AppState {
+    private static let closedSessionLimit = 30
+
+    /// Claude sessions `cardId` can be linked to: the open ones, then the
+    /// latest closed ones. A session in a terminal of a card stays with that card.
+    public func linkableSessions(for cardId: String) -> [LinkableSession] {
+        guard let card = links[cardId], card.tmuxLink == nil, card.effectiveAssistant == .claude,
+              isOwnedLocally(card) else { return [] }
+        let holders = Dictionary(
+            links.values.compactMap { link in link.sessionLink.map { ($0.sessionId, link) } },
+            uniquingKeysWith: { a, b in a.boardColumn != nil ? a : b })
+        func item(_ id: String, title: String, folder: String, isOpen: Bool) -> LinkableSession? {
+            let holder = holders[id]
+            guard holder?.id != cardId, holder?.tmuxLink == nil, holder.map(isOwnedLocally) ?? true else { return nil }
+            return LinkableSession(
+                id: id, title: title, folder: (folder as NSString).lastPathComponent, isOpen: isOpen,
+                currentCard: holder.flatMap { $0.boardColumn == nil ? nil : $0.name ?? "Untitled" })
+        }
+        let open = liveSessions.compactMap {
+            item($0.id, title: $0.name ?? sessions[$0.id]?.displayTitle ?? "New session", folder: $0.cwd, isOpen: true)
+        }
+        let openIds = Set(liveSessions.map(\.id))
+        let closed = sessions.values
+            .filter { $0.assistant == .claude && !$0.isHeadless && $0.messageCount > 0 && !openIds.contains($0.id) }
+            .sorted { $0.modifiedTime > $1.modifiedTime }
+            .lazy.compactMap { item($0.id, title: $0.displayTitle, folder: $0.projectPath ?? "", isOpen: false) }
+            .prefix(Self.closedSessionLimit)
+        return open + closed
+    }
+}
+
 extension BoardStore {
+    /// Links a session the user picked, taking it off the card that has it.
+    public func linkSession(_ sessionId: String, to cardId: String) {
+        guard state.linkableSessions(for: cardId).contains(where: { $0.id == sessionId }) else { return }
+        for holder in state.links.values where holder.sessionLink?.sessionId == sessionId {
+            dispatch(.detachSession(cardId: holder.id))
+        }
+        dispatch(.relinkSession(cardId: cardId, sessionLink: SessionLink(
+            sessionId: sessionId, sessionPath: state.sessions[sessionId]?.jsonlPath)))
+    }
+
     public func attach(_ session: LiveClaudeSession, to cardId: String) {
         dispatch(.relinkSession(cardId: cardId, sessionLink: SessionLink(
             sessionId: session.id, sessionPath: state.sessions[session.id]?.jsonlPath)))
