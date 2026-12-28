@@ -19,11 +19,45 @@ struct LiveClaudeSessionsTests {
         try write("4.json", "{")
         try write("1.abc.key", "secret")
 
-        let found = LiveClaudeSessions.scan(directory: dir)
+        let found = LiveClaudeSessions.scan(directory: dir, appDirectory: dir + "/app")
         #expect(found.map(\.id) == ["open"])
         #expect(found.first?.isBusy == true)
         #expect(found.first?.promptedAt == Date(timeIntervalSince1970: 2))
-        #expect(LiveClaudeSessions.scan(directory: dir + "/missing").isEmpty)
+        #expect(LiveClaudeSessions.scan(directory: dir + "/missing", appDirectory: dir + "/app").isEmpty)
+    }
+
+    @Test("Lists recent sessions of the Claude app, and takes the process of one that is replying")
+    func claudeApp() throws {
+        let dir = NSTemporaryDirectory() + "app-sessions-\(UUID().uuidString)"
+        let app = dir + "/app/account/org"
+        try FileManager.default.createDirectory(atPath: app, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(atPath: dir) }
+        let now = Date.now
+        let recent = (now.timeIntervalSince1970 - 3600) * 1000
+        let old = (now.timeIntervalSince1970 - 8 * 24 * 3600) * 1000
+        func write(_ id: String, archived: Bool = false, active: Double) throws {
+            try #"{"cliSessionId":"\#(id)","cwd":"/repo","title":"T","isArchived":\#(archived),"createdAt":\#(old),"lastActivityAt":\#(active)}"#
+                .write(toFile: app + "/local_\(id).json", atomically: true, encoding: .utf8)
+        }
+        try write("idle", active: recent)
+        try write("replying", active: recent)
+        try write("archived", archived: true, active: recent)
+        try write("old", active: old)
+        try #"{"cwd":"/repo","lastActivityAt":\#(recent)}"#.write(toFile: app + "/local_new.json", atomically: true, encoding: .utf8)
+        try "[]".write(toFile: app + "/scheduled-tasks.json", atomically: true, encoding: .utf8)
+        let pid = ProcessInfo.processInfo.processIdentifier
+        try #"{"pid":\#(pid),"sessionId":"replying","cwd":"/repo","kind":"sdk","status":"busy"}"#
+            .write(toFile: dir + "/1.json", atomically: true, encoding: .utf8)
+
+        let found = Dictionary(uniqueKeysWithValues: LiveClaudeSessions.scan(directory: dir, appDirectory: dir + "/app", now: now)
+            .map { ($0.id, $0) })
+        #expect(Set(found.keys) == ["idle", "replying"])
+        #expect(found["idle"]?.isInClaudeApp == true)
+        #expect(found["idle"]?.isRunning == false)
+        #expect(found["idle"]?.name == "T")
+        #expect(found["replying"]?.isInClaudeApp == true)
+        #expect(found["replying"]?.isBusy == true)
+        #expect(found["replying"]?.isRunning == true)
     }
 
     @Test("A folder that only starts with the project's name is another project")

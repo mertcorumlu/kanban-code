@@ -46,7 +46,7 @@ struct LiveSessionsView: View {
         .overlay {
             if state.liveSessions.isEmpty {
                 ContentUnavailableView("No open Claude sessions", systemImage: "terminal",
-                                       description: Text("Start claude in any terminal and it shows up here."))
+                                       description: Text("Start Claude Code in any terminal or in the Claude app and it shows up here."))
             }
         }
     }
@@ -70,7 +70,8 @@ private struct LiveSessionRow: View {
     }
 
     private var place: String {
-        let folder = (session.cwd as NSString).abbreviatingWithTildeInPath
+        let path = (session.cwd as NSString).abbreviatingWithTildeInPath
+        let folder = session.isInClaudeApp ? "Claude app · \(path)" : path
         guard let branch = details?.gitBranch, !branch.isEmpty else { return folder }
         return "\(folder) · \(branch)"
     }

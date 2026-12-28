@@ -35,3 +35,8 @@ Feature: Matching open sessions to tasks
     Given a task whose session is open outside Kanban
     When I resume the task
     Then a notice asks me to close the session there first
+
+  Scenario: Sessions of the Claude app count too
+    Given a Claude Code session in the Claude app on this Mac
+    When it is not archived and was active in the last 7 days
+    Then it is listed and matched like a session in a terminal
