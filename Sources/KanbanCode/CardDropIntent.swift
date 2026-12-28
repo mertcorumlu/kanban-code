@@ -17,6 +17,10 @@ enum CardDropIntent: Equatable {
     static func resolve(_ card: KanbanCodeCard, to column: KanbanCodeColumn) -> CardDropIntent {
         switch column {
         case .inProgress:
+            // Back from Testing or Done.
+            if card.link.tmuxLink != nil && [.inReview, .done].contains(card.column) {
+                return .move
+            }
             if card.link.tmuxLink != nil {
                 return .invalid("Session is already running - card moves to In Progress automatically when Claude is actively working")
             }
@@ -28,23 +32,10 @@ enum CardDropIntent: Equatable {
             }
             return .move
 
-        case .inReview:
-            if card.link.prLinks.isEmpty {
-                return .invalid("Cannot move to In Review - card has no pull request")
-            }
-            return .move
-
-        case .done:
-            let hasMergedPR = card.link.prLinks.contains { $0.status == .merged }
-            if !hasMergedPR {
-                return .invalid("Cannot move to Done - no merged pull request")
-            }
-            return .move
-
         case .allSessions:
             return .archive
 
-        case .backlog, .waiting:
+        case .backlog, .waiting, .inReview, .done:
             return .move
         }
     }

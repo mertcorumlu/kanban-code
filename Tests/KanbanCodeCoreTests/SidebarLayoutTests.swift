@@ -20,7 +20,7 @@ struct SidebarLayoutTests {
         return state
     }
 
-    @Test("Sections run Pinned, Live, Waiting, In Progress, In Review, Done, then Backlog")
+    @Test("Sections run Pinned, Live, Waiting, In Progress, Testing, Done, then Backlog")
     func sectionOrder() {
         var pinned = link("card_pin", .done)
         pinned.pinnedAt = .now
@@ -35,7 +35,7 @@ struct SidebarLayoutTests {
         #expect(s.sidebarSections.map(\.kind) == [
             .pinned, .live, .column(.waiting), .column(.inProgress), .column(.inReview), .column(.done), .column(.backlog),
         ])
-        #expect(s.sidebarSections.map(\.kind.title) == ["Pinned", "Live", "Waiting", "In Progress", "In Review", "Done", "Backlog"])
+        #expect(s.sidebarSections.map(\.kind.title) == ["Pinned", "Live", "Waiting", "In Progress", "Testing", "Done", "Backlog"])
         // A live card shows once, under Live, and a pinned card only under Pinned.
         #expect(s.sidebarSections[1].cards.map(\.id) == ["card_live"])
         #expect(s.sidebarSections[2].cards.map(\.id) == ["card_wait"])

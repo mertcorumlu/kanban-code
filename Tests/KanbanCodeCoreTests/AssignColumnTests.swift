@@ -5,12 +5,21 @@ import Foundation
 @Suite("AssignColumn")
 struct AssignColumnTests {
 
-    @Test("Actively working overrides manual column")
-    func activelyWorkingOverridesManual() {
-        var link = Link(column: .done, sessionLink: SessionLink(sessionId: "s1"))
+    @Test("A move to Testing or Done holds while the session works on")
+    func manualTestingAndDoneHold() {
+        for column in [KanbanCodeColumn.inReview, .done] {
+            var link = Link(column: column, sessionLink: SessionLink(sessionId: "s1"))
+            #expect(AssignColumn.assign(link: link, activityState: .activelyWorking) == .inProgress)
+            link.manualOverrides.column = true
+            #expect(AssignColumn.assign(link: link, activityState: .activelyWorking) == column)
+        }
+    }
+
+    @Test("Merged pull requests move a task from Testing to Done")
+    func mergedMovesTestingOn() {
+        var link = Link(column: .inReview, sessionLink: SessionLink(sessionId: "s1"))
         link.manualOverrides.column = true
-        let col = AssignColumn.assign(link: link, activityState: .activelyWorking)
-        #expect(col == .inProgress)
+        #expect(AssignColumn.assign(link: link, activityState: .idleWaiting, hasPR: true, allPRsDone: true) == .done)
     }
 
     @Test("A backlog placement holds against trailing activity, and yields to a turn in the card's own live session")

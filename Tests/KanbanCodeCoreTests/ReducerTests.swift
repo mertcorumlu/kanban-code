@@ -482,11 +482,31 @@ struct ReducerTests {
         #expect(state.links["card_n1"]?.manualOverrides.name == true)
     }
 
+    // MARK: - Board
+
+    @Test("The board has four columns and only the user's tasks")
+    func boardColumns() {
+        var archived = makeLink(id: "card_archived")
+        archived.manuallyArchived = true
+        let waiting = makeLink(id: "card_wait", column: .waiting, sessionLink: SessionLink(sessionId: "s1"))
+        let quiet = makeLink(id: "card_quiet", column: .allSessions, sessionLink: SessionLink(sessionId: "s2"))
+        let found = makeLink(id: "card_found", column: .inProgress, source: .discovered)
+        var agent = makeLink(id: "card_agent", column: .inProgress)
+        agent.parentCardId = "card_wait"
+        #expect(KanbanCodeColumn.boardColumns.map(\.displayName) == ["Backlog", "In Progress", "Testing", "Done"])
+        #expect([waiting, quiet].map(\.boardColumn) == [.inProgress, .inProgress])
+        #expect([archived, found, agent].allSatisfy { $0.boardColumn == nil })
+        let state = stateWith([waiting, quiet, found, agent, archived])
+        #expect(state.visibleColumns == KanbanCodeColumn.boardColumns)
+        #expect(Set(state.boardCards(in: .inProgress).map(\.id)) == ["card_wait", "card_quiet"])
+    }
+
     // MARK: - Pin Card
 
     @Test("setCardPinned preserves real column and controls pinned presentation")
     func setCardPinnedPreservesColumn() {
-        let link = makeLink(id: "card_pin1", column: .waiting)
+        var link = makeLink(id: "card_pin1", column: .waiting)
+        link.source = .manual
         var state = stateWith([link])
 
         let pinEffects = Reducer.reduce(state: &state, action: .setCardPinned(cardId: "card_pin1", isPinned: true))
@@ -495,7 +515,7 @@ struct ReducerTests {
         #expect(state.links["card_pin1"]?.column == .waiting)
         #expect(state.links["card_pin1"]?.isPinned == true)
         #expect(state.pinnedCards.map(\.id) == ["card_pin1"])
-        #expect(state.unpinnedCards(in: .waiting).isEmpty)
+        #expect(state.unpinnedCards(in: .inProgress).isEmpty)
         #expect(pinEffects.contains(where: { if case .upsertLink = $0 { return true }; return false }))
 
         let unpinEffects = Reducer.reduce(state: &state, action: .setCardPinned(cardId: "card_pin1", isPinned: false))
@@ -504,7 +524,7 @@ struct ReducerTests {
         #expect(state.links["card_pin1"]?.column == .waiting)
         #expect(state.links["card_pin1"]?.isPinned == false)
         #expect(state.pinnedCards.isEmpty)
-        #expect(state.unpinnedCards(in: .waiting).map(\.id) == ["card_pin1"])
+        #expect(state.unpinnedCards(in: .inProgress).map(\.id) == ["card_pin1"])
         #expect(unpinEffects.contains(where: { if case .upsertLink = $0 { return true }; return false }))
     }
 

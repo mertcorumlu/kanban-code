@@ -12,30 +12,20 @@ Feature: Kanban Code Board Columns
   Scenario: Default column layout
     When I open the Kanban Code board
     Then I should see the following columns in order:
-      | Column             | Description                                      |
-      | Backlog            | Tasks waiting to be started                       |
-      | In Progress        | Claude Code sessions actively working             |
-      | Requires Attention | Sessions waiting for user input                   |
-      | In Review          | PRs open, waiting for review/CI                   |
-      | Done               | PRs merged/closed, worktree not yet cleaned       |
-      | All Sessions       | Archive of all past sessions (hideable)           |
+      | Column      | Description                                             |
+      | Backlog     | Tasks waiting to be started                             |
+      | In Progress | Tasks with a session, working or waiting for the user   |
+      | Testing     | Tasks with an open PR, or moved here by the user        |
+      | Done        | Tasks whose PRs are merged, or moved here by the user   |
 
-  Scenario: All Sessions column is hidden by default
-    When I open the Kanban Code board for the first time
-    Then the "All Sessions" column should be collapsed
-    And I should see a toggle button to show/hide it
+  Scenario: The board holds only tasks
+    Given a card was discovered, created by an agent, or archived
+    Then the board does not show it
 
-  Scenario: Show All Sessions column
-    Given the "All Sessions" column is hidden
-    When I click the toggle to show it
-    Then the "All Sessions" column should expand
-    And it should display all archived sessions
-
-  Scenario: Hide All Sessions column
-    Given the "All Sessions" column is visible
-    When I click the toggle to hide it
-    Then the "All Sessions" column should collapse
-    And other columns should expand to fill the space
+  Scenario: A move to Testing or Done holds
+    Given I drag a task to "Testing" or "Done"
+    When its session goes on working
+    Then the task stays where I put it
 
   # ── Card Rendering ──
 

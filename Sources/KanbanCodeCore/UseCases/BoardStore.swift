@@ -680,10 +680,7 @@ public final class AppState: @unchecked Sendable {
         }
         if newByColumn != cardsByColumn { cardsByColumn = newByColumn }
 
-        let alwaysVisible: [KanbanCodeColumn] = [.backlog, .inProgress, .waiting, .inReview, .done]
-        var newVisible = alwaysVisible
-        if (newByColumn[.allSessions]?.count ?? 0) > 0 { newVisible.append(.allSessions) }
-        if newVisible != visibleColumns { visibleColumns = newVisible }
+        if visibleColumns != KanbanCodeColumn.boardColumns { visibleColumns = KanbanCodeColumn.boardColumns }
 
         let newSidebar = SidebarLayout.sections(
             pinned: newPinned,
@@ -711,9 +708,25 @@ public final class AppState: @unchecked Sendable {
         cardsByColumn[column] ?? []
     }
 
+    /// The tasks the board view shows in one of its columns. In Progress joins
+    /// the cards that wait for the user with those that work.
+    public func boardCards(in column: KanbanCodeColumn) -> [KanbanCodeCard] {
+        let sources: [KanbanCodeColumn] = column == .inProgress ? [.inProgress, .waiting, .allSessions] : [column]
+        let found = sources.flatMap { cards(in: $0) }.filter { $0.link.boardColumn == column }
+        guard sources.count > 1 else { return found }
+        return found.enumerated().sorted { a, b in
+            switch (a.element.link.sortOrder, b.element.link.sortOrder) {
+            case (let x?, let y?) where x != y: return x < y
+            case (_?, nil): return true
+            case (nil, _?): return false
+            default: return a.offset < b.offset
+            }
+        }.map(\.element)
+    }
+
     /// Lane presentation excludes pinned cards, but their underlying column is unchanged.
     public func unpinnedCards(in column: KanbanCodeColumn) -> [KanbanCodeCard] {
-        cards(in: column).filter { !$0.link.isPinned }
+        boardCards(in: column).filter { !$0.link.isPinned }
     }
 
     public func cardCount(in column: KanbanCodeColumn) -> Int {
@@ -1347,9 +1360,9 @@ public enum Reducer {
 
         case .reorderCard(let cardId, let targetCardId, let above):
             guard let link = state.links[cardId] else { return [] }
-            let column = link.column
-            // Get current sorted order for the column
-            var columnCards = state.cards(in: column)
+            // Get current sorted order for the column, as the board shows it
+            // for a task, else as the list does.
+            var columnCards = link.boardColumn.map { state.boardCards(in: $0) } ?? state.cards(in: link.column)
             // Remove the dragged card
             columnCards.removeAll { $0.id == cardId }
             // Find insertion index
@@ -2926,7 +2939,7 @@ public enum Reducer {
 
                 // Clear manual column override when we have definitive data.
                 // Backlog is sticky — the user explicitly parked this card.
-                if link.manualOverrides.column && link.column != .backlog {
+                if link.manualOverrides.column && ![.backlog, .inReview, .done].contains(link.column) {
                     if activity != nil && activity != .stale {
                         link.manualOverrides.column = false
                     } else if link.tmuxLink != nil && !hasTmux {

@@ -260,7 +260,7 @@ struct BoardView: View {
                     return
                 }
                 for col in store.state.visibleColumns {
-                    if store.state.cards(in: col).contains(where: { $0.id == rootId }) {
+                    if store.state.boardCards(in: col).contains(where: { $0.id == rootId }) {
                         withAnimation(.easeInOut(duration: 0.25)) {
                             proxy.scrollTo(col, anchor: .center)
                         }
@@ -276,15 +276,15 @@ struct BoardView: View {
                     if let projectPath = store.state.selectedProjectPath {
                         let name = store.state.configuredProjects.first(where: { $0.path == projectPath })?.name
                             ?? (projectPath as NSString).lastPathComponent
-                        Text("No sessions yet for \(name)")
+                        Text("No tasks yet for \(name)")
                             .font(.app(.title3))
                             .foregroundStyle(.secondary)
                     } else {
-                        Text("No sessions found")
+                        Text("No tasks yet")
                             .font(.app(.title3))
                             .foregroundStyle(.secondary)
                     }
-                    Text("Create a new task or start an assistant session to get going.")
+                    Text("Create a new task to get going.")
                         .font(.app(.caption))
                         .foregroundStyle(.tertiary)
 

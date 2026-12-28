@@ -2451,7 +2451,7 @@ struct ContentView: View {
             return idx > 0 ? order[idx - 1].id : nil
         }
         for col in store.state.visibleColumns {
-            let colCards = store.state.cards(in: col)
+            let colCards = store.state.boardCards(in: col)
             if let idx = colCards.firstIndex(where: { $0.id == cardId }) {
                 if idx + 1 < colCards.count {
                     return colCards[idx + 1].id
@@ -2633,7 +2633,7 @@ struct ContentView: View {
             if store.state.selectedCardId == nil {
                 // Select first card in first non-empty column
                 for col in columns {
-                    let colCards = store.state.cards(in: col)
+                    let colCards = store.state.boardCards(in: col)
                     if let first = colCards.first {
                         store.dispatch(.selectCard(cardId: first.id))
                         return
@@ -2647,7 +2647,7 @@ struct ContentView: View {
         guard let selectedId = store.state.selectedCardId else {
             // Nothing selected — select first card in first non-empty column
             for col in columns {
-                let colCards = store.state.cards(in: col)
+                let colCards = store.state.boardCards(in: col)
                 if let first = colCards.first {
                     store.dispatch(.selectCard(cardId: first.id))
                     return
@@ -2660,7 +2660,7 @@ struct ContentView: View {
         var currentCol: KanbanCodeColumn?
         var currentIndex = 0
         for col in columns {
-            let colCards = store.state.cards(in: col)
+            let colCards = store.state.boardCards(in: col)
             if let idx = colCards.firstIndex(where: { $0.id == selectedId }) {
                 currentCol = col
                 currentIndex = idx
@@ -2669,7 +2669,7 @@ struct ContentView: View {
         }
 
         guard let col = currentCol else { return }
-        let colCards = store.state.cards(in: col)
+        let colCards = store.state.boardCards(in: col)
 
         switch direction {
         case .down:
@@ -2684,7 +2684,7 @@ struct ContentView: View {
             var targetColIdx = colIdx + step
             // Skip empty columns
             while targetColIdx >= 0, targetColIdx < columns.count {
-                let targetCards = store.state.cards(in: columns[targetColIdx])
+                let targetCards = store.state.boardCards(in: columns[targetColIdx])
                 if !targetCards.isEmpty {
                     let targetIndex = min(currentIndex, targetCards.count - 1)
                     store.dispatch(.selectCard(cardId: targetCards[targetIndex].id))

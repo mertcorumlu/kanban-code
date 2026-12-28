@@ -43,6 +43,13 @@ public enum AssignColumn {
             return .allSessions
         }
 
+        // A task the user moved to Done or Testing stays there, even while
+        // its session goes on. Only merged pull requests move Testing on.
+        if link.manualOverrides.column && !link.manuallyArchived
+            && (link.column == .done || (link.column == .inReview && !allPRsDone)) {
+            return link.column
+        }
+
         // Actively working always shows in progress unless the archive guard
         // above proved there is no live work signal.
         if activityState == .activelyWorking {
