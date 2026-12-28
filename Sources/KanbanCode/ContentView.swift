@@ -320,8 +320,7 @@ struct ContentView: View {
             },
             availableProjects: projectList,
             onMoveToProject: { cardId, projectPath in
-                let name = projectList.first(where: { $0.path == projectPath })?.name ?? (projectPath as NSString).lastPathComponent
-                presentDialog(.confirmMoveToProject(cardId: cardId, projectPath: projectPath, projectName: name))
+                moveToProject(cardId: cardId, projectPath: projectPath)
             },
             onMoveToFolder: { cardId in selectFolderForMove(cardId: cardId) },
             enabledAssistants: assistantRegistry.available,
@@ -393,8 +392,7 @@ struct ContentView: View {
             onDeleteCard: { cardId in presentDialog(.confirmDelete(cardId: cardId)) },
             availableProjects: projectList,
             onMoveToProject: { cardId, projectPath in
-                let name = projectList.first(where: { $0.path == projectPath })?.name ?? (projectPath as NSString).lastPathComponent
-                presentDialog(.confirmMoveToProject(cardId: cardId, projectPath: projectPath, projectName: name))
+                moveToProject(cardId: cardId, projectPath: projectPath)
             },
             onMoveToFolder: { cardId in selectFolderForMove(cardId: cardId) },
             enabledAssistants: assistantRegistry.available,
@@ -624,8 +622,7 @@ struct ContentView: View {
             },
             availableProjects: projectList,
             onMoveToProject: { projectPath in
-                let name = projectList.first(where: { $0.path == projectPath })?.name ?? (projectPath as NSString).lastPathComponent
-                presentDialog(.confirmMoveToProject(cardId: card.id, projectPath: projectPath, projectName: name))
+                moveToProject(cardId: card.id, projectPath: projectPath)
             },
             onMoveToFolder: { selectFolderForMove(cardId: card.id) },
             enabledAssistants: assistantRegistry.available,
@@ -924,8 +921,9 @@ struct ContentView: View {
             .sheet(isPresented: $showNewTask) {
                 NewTaskDialog(
                     isPresented: $showNewTask,
-                    projects: store.state.configuredProjects,
+                    projects: store.state.assignableProjects,
                     defaultProjectPath: store.state.selectedProjectPath,
+                    fallbackProjectPath: store.state.configuredProjects.first?.path,
                     globalRemoteSettings: store.state.globalRemoteSettings,
                     remoteOptions: remoteLaunchOptions(cardId: nil),
                     enabledAssistants: assistantRegistry.available,
@@ -2413,15 +2411,7 @@ struct ContentView: View {
     }
 
     var projectList: [(name: String, path: String)] {
-        var seen = Set<String>()
-        var result: [(name: String, path: String)] = []
-        // Only configured projects — discovered paths are auto-assigned,
-        // "Move to Project" is for intentionally moving between configured projects.
-        for project in store.state.configuredProjects {
-            guard seen.insert(project.path).inserted else { continue }
-            result.append((name: project.name, path: project.path))
-        }
-        return result
+        store.state.assignableProjects.map { (name: $0.name, path: $0.path) }
     }
 
     private var projectCardCounts: [String: Int] {
@@ -2520,8 +2510,7 @@ struct ContentView: View {
             onArchive: onArchive,
             onDelete: { presentDialog(.confirmDelete(cardId: cardId)) },
             onMoveToProject: { path in
-                let name = projectList.first(where: { $0.path == path })?.name ?? (path as NSString).lastPathComponent
-                presentDialog(.confirmMoveToProject(cardId: cardId, projectPath: path, projectName: name))
+                moveToProject(cardId: cardId, projectPath: path)
             },
             onMoveToFolder: { selectFolderForMove(cardId: cardId) },
             onMigrateAssistant: { target in

@@ -444,7 +444,6 @@ struct CardActionCatalog {
     }
 
     private var moveToProjectItems: [CardActionItem] {
-        guard card.link.sessionLink != nil else { return [] }
         let otherProjects = availableProjects.filter { $0.path != card.link.projectPath }
         var children = otherProjects.map { project in
             CardActionItem(id: "moveToProject.\(project.path)", title: project.name, kind: .perform {
@@ -456,7 +455,7 @@ struct CardActionCatalog {
             kind: .perform(actions.onMoveToFolder)
         ))
         return [CardActionItem(
-            id: "moveToProject", title: "Move to Project", icon: "folder", kind: .submenu(children)
+            id: "moveToProject", title: card.link.projectPath == nil ? "Assign to Project" : "Move to Project", icon: "folder", kind: .submenu(children)
         )]
     }
 

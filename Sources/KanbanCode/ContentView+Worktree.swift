@@ -62,12 +62,23 @@ extension ContentView {
         return engine.machineName(of: placement)
     }
 
+    /// A task nobody started has nothing to lose, so it moves right away.
+    func moveToProject(cardId: String, projectPath: String) {
+        guard let link = store.state.links[cardId] else { return }
+        if link.sessionLink == nil, link.tmuxLink == nil, link.worktreeLink == nil, link.prLinks.isEmpty {
+            store.dispatch(.moveCardToProject(cardId: cardId, projectPath: projectPath))
+            return
+        }
+        let name = projectList.first(where: { $0.path == projectPath })?.name ?? (projectPath as NSString).lastPathComponent
+        presentDialog(.confirmMoveToProject(cardId: cardId, projectPath: projectPath, projectName: name))
+    }
+
     func selectFolderForMove(cardId: String) {
         let panel = NSOpenPanel()
         panel.canChooseFiles = false
         panel.canChooseDirectories = true
         panel.allowsMultipleSelection = false
-        panel.message = "Select folder to move this session to"
+        panel.message = "Select the project folder"
         panel.prompt = "Select"
 
         // Start in the card's current project folder if available
@@ -80,7 +91,7 @@ extension ContentView {
         let folderPath = url.path
 
         // Detect if this folder is nested inside a registered project
-        let parentProject = projectList
+        let parentProject = store.state.configuredProjects
             .filter { folderPath.hasPrefix($0.path + "/") || folderPath == $0.path }
             .max(by: { $0.path.count < $1.path.count }) // longest prefix = most specific parent
 
@@ -89,7 +100,7 @@ extension ContentView {
 
         if folderPath == parentProjectPath {
             // Moving to a project root — use the regular move flow
-            presentDialog(.confirmMoveToProject(cardId: cardId, projectPath: folderPath, projectName: displayName))
+            moveToProject(cardId: cardId, projectPath: folderPath)
         } else {
             // Moving to a subfolder — use the folder-specific flow
             presentDialog(.confirmMoveToFolder(cardId: cardId, folderPath: folderPath, parentProjectPath: parentProjectPath, displayName: displayName))

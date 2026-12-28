@@ -47,4 +47,17 @@ struct NameColorAndTagTests {
         _ = Reducer.reduce(state: &state, action: .setCardTags(cardId: "c", tags: []))
         #expect(state.links["c"]?.tags == nil)
     }
+
+    @Test("A task can go to configured projects and to the folders in use, worktrees folded into their repo")
+    func projects() {
+        var state = AppState()
+        state.configuredProjects = [Project(path: "/work/main", name: "Main")]
+        state.links["c"] = Link(id: "c", projectPath: "/work/beta", column: .backlog, source: .manual)
+        state.links["d"] = Link(id: "d", projectPath: "/work/hidden", column: .allSessions, source: .discovered)
+        state.liveSessions = [
+            LiveClaudeSession(id: "1", pid: 1, cwd: "/work/alpha/.claude/worktrees/x"),
+            LiveClaudeSession(id: "2", pid: 1, cwd: "/work/main"),
+        ]
+        #expect(state.assignableProjects.map(\.path) == ["/work/main", "/work/alpha", "/work/beta"])
+    }
 }

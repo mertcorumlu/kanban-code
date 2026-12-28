@@ -72,4 +72,20 @@ extension AppState {
         CardTags.normalized(links.values.filter { !$0.isTombstone }.flatMap { $0.tags ?? [] }
             .sorted { $0.localizedStandardCompare($1) == .orderedAscending })
     }
+
+    /// Projects a task can be given to: the configured ones, then the folders
+    /// that tasks and open sessions are in.
+    public var assignableProjects: [Project] {
+        var seen = Set(configuredProjects.map(\.path))
+        let folders = links.values.filter { $0.boardColumn != nil }.compactMap(\.projectPath) + liveSessions.map(\.cwd)
+        let found = folders.compactMap { folder -> Project? in
+            // A worktree belongs to the repo it is in.
+            let path = folder.range(of: "/.claude/worktrees/").map { String(folder[..<$0.lowerBound]) } ?? folder
+            guard !path.isEmpty, seen.insert(path).inserted else { return nil }
+            return Project(path: path)
+        }
+        return configuredProjects + found.sorted {
+            ($0.name.lowercased(), $0.path) < ($1.name.lowercased(), $1.path)
+        }
+    }
 }

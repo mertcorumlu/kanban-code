@@ -93,8 +93,8 @@ struct CardActionCatalogTests {
         )
     }
 
-    @Test("A task can be given tags")
-    func tags() throws {
+    @Test("A task without a session can be given a project and tags")
+    func pendingTask() throws {
         let r = Recorder()
         var set: [String] = []
         var environment = Self.environment(r)
@@ -103,7 +103,7 @@ struct CardActionCatalogTests {
         let link = Link(id: "fresh", column: .backlog, source: .manual, tags: ["Bug"])
         let items = CardActionCatalog(
             card: KanbanCodeCard(link: link), actions: Self.actions(r),
-            environment: environment
+            availableProjects: [(name: "Other", path: "/other")], environment: environment
         ).sections.joined()
         func child(_ id: String, _ childId: String) throws -> CardActionItem {
             let item = try #require(items.first { $0.id == id })
@@ -112,6 +112,9 @@ struct CardActionCatalogTests {
         }
         func run(_ item: CardActionItem) { if case .perform(let run) = item.kind { run() } }
 
+        #expect(items.first { $0.id == "moveToProject" }?.title == "Assign to Project")
+        run(try child("moveToProject", "moveToProject./other"))
+        #expect(r.hits == ["onMoveToProject"])
         #expect(try child("tags", "tags.bug").isChecked)
         run(try child("tags", "tags.UI"))
         #expect(set == ["Bug", "UI"])

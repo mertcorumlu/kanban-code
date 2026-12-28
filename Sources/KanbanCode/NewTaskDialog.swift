@@ -5,6 +5,8 @@ struct NewTaskDialog: View {
     @Binding var isPresented: Bool
     var projects: [Project] = []
     var defaultProjectPath: String?
+    /// Picked when there is neither a default nor a last used project.
+    var fallbackProjectPath: String?
     var globalRemoteSettings: RemoteSettings?
     /// Remote backend of this launch. When set it decides the remote row, and
     /// `globalRemoteSettings` is ignored.
@@ -83,6 +85,7 @@ struct NewTaskDialog: View {
                     .font(.app(.caption))
             } else {
                 Picker("Project", selection: $selectedProjectPath) {
+                    Text("No project").tag("")
                     ForEach(projects) { project in
                         Text(project.name).tag(project.path)
                     }
@@ -237,8 +240,8 @@ struct NewTaskDialog: View {
             } else if !lastSelectedProjectPath.isEmpty,
                projects.contains(where: { $0.path == lastSelectedProjectPath }) {
                 selectedProjectPath = lastSelectedProjectPath
-            } else if let first = projects.first {
-                selectedProjectPath = first.path
+            } else {
+                selectedProjectPath = fallbackProjectPath ?? ""
             }
             // Ensure selected assistant is enabled; fall back to first enabled
             if !enabledAssistants.contains(selectedAssistant),
