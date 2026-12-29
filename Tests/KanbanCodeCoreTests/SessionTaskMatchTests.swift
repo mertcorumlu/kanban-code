@@ -4,7 +4,7 @@ import Testing
 
 @Suite("Live Claude sessions")
 struct LiveClaudeSessionsTests {
-    @Test("Lists running interactive sessions and skips dead, headless and broken files")
+    @Test("Lists running interactive and background sessions, and skips dead, headless, spare and broken ones")
     func scan() throws {
         let dir = NSTemporaryDirectory() + "live-sessions-\(UUID().uuidString)"
         try FileManager.default.createDirectory(atPath: dir, withIntermediateDirectories: true)
@@ -17,12 +17,14 @@ struct LiveClaudeSessionsTests {
         try write("2.json", #"{"pid":99999999,"sessionId":"dead","cwd":"/repo","kind":"interactive"}"#)
         try write("3.json", #"{"pid":\#(pid),"sessionId":"script","cwd":"/repo","kind":"headless"}"#)
         try write("4.json", "{")
+        try write("5.json", #"{"pid":\#(pid),"sessionId":"background","cwd":"/repo/.claude/worktrees/w","kind":"bg","status":"busy","startedAt":500,"promptedAt":2000}"#)
+        try write("6.json", #"{"pid":\#(pid),"sessionId":"spare","cwd":"/repo","kind":"bg","status":"idle","startedAt":500}"#)
         try write("1.abc.key", "secret")
 
         let found = LiveClaudeSessions.scan(directory: dir, appDirectory: dir + "/app")
-        #expect(found.map(\.id) == ["open"])
+        #expect(found.map(\.id) == ["open", "background"])
         #expect(found.first?.agentState == .coding)
-        try write("1.json", #"{"pid":\#(pid),"sessionId":"open","cwd":"/repo","kind":"interactive","status":"waiting","waitingFor":"input needed"}"#)
+        try write("1.json", #"{"pid":\#(pid),"sessionId":"open","cwd":"/repo","kind":"interactive","startedAt":1000,"status":"waiting","waitingFor":"input needed"}"#)
         #expect(LiveClaudeSessions.scan(directory: dir, appDirectory: dir + "/app").first?.agentState == .asking)
         #expect(found.first?.promptedAt == Date(timeIntervalSince1970: 2))
         #expect(LiveClaudeSessions.scan(directory: dir + "/missing", appDirectory: dir + "/app").isEmpty)

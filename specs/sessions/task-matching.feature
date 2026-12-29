@@ -8,6 +8,11 @@ Feature: Matching open sessions to tasks
     When a small model judges from the prompts that the session works on the task
     Then the session is attached and the task moves to "In Progress"
 
+  Scenario: A background session or a fork is an open session too
+    Given a Claude session that was forked or sent to the background, and got a prompt
+    Then it is matched and listed like any other open session
+    And a spare session Claude Code keeps ready, without a prompt, is not
+
   Scenario: The session's name decides when the prompts do not
     Given two tasks that look alike, and a session whose newest prompts are vague
     Then the session's name is what the model judges by

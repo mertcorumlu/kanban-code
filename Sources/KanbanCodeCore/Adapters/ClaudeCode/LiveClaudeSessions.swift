@@ -68,6 +68,12 @@ public enum LiveClaudeSessions {
         let kind: String?
         let startedAt: Double?
         let promptedAt: Double?
+
+        /// Claude Code keeps spare background sessions ready. One is the
+        /// user's only once it got a prompt.
+        var isUserSession: Bool {
+            kind == nil || kind == "interactive" || (kind == "bg" && promptedAt != nil)
+        }
     }
 
     private struct AppRecord: Decodable {
@@ -99,7 +105,7 @@ public enum LiveClaudeSessions {
             // A file caught mid-write does not decode; the next scan reads it.
             guard let data = FileManager.default.contents(atPath: path),
                   let record = try? JSONDecoder().decode(Record.self, from: data),
-                  record.kind == nil || record.kind == "interactive" || appIds.contains(record.sessionId) else { continue }
+                  record.isUserSession || appIds.contains(record.sessionId) else { continue }
             let session = LiveClaudeSession(
                 id: record.sessionId, pid: record.pid, cwd: record.cwd, name: record.name,
                 agentState: AgentState(claudeStatus: record.status),
