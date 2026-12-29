@@ -149,12 +149,14 @@ extension BoxdPort {
 public final class BoxdCliAdapter: BoxdPort, @unchecked Sendable {
     private static let subsystem = "boxd"
 
-    private let boxdPath: String
+    private let givenPath: String?
+    /// Looked up on use, like `MutagenAdapter.mutagenPath`.
+    private var boxdPath: String { givenPath ?? ShellCommand.findExecutable("boxd") ?? "boxd" }
     /// Grace added to the boxd `--timeout` before the local process is killed.
     private static let execGraceSeconds: TimeInterval = 15
 
     public init(boxdPath: String? = nil) {
-        self.boxdPath = boxdPath ?? ShellCommand.findExecutable("boxd") ?? "boxd"
+        self.givenPath = boxdPath
     }
 
     // MARK: - Machines

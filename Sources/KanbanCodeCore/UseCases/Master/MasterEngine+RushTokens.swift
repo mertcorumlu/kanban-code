@@ -9,6 +9,7 @@ extension MasterEngine {
     /// not the card's, or a host of a card with no token on file at all
     /// (`RushTokenKeeper`).
     public func runRushTokenMonitor(interval: Duration = .seconds(15)) async {
+        await ShellCommand.loadLoginEnvironment()
         while !Task.isCancelled {
             await checkRushTokens()
             try? await Task.sleep(for: interval)

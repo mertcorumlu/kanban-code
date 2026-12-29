@@ -10,6 +10,7 @@ struct KanbanCodeApp: App {
 
     init() {
         InheritedSessionEnvironment.scrub()
+        Task.detached { await ShellCommand.loadLoginEnvironment() }
         MainThreadWatchdog.shared.start()
         MemoryDiagnostics.shared.start()
         ChatBootstrap.run()

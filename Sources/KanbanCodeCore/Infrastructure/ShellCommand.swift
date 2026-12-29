@@ -64,6 +64,18 @@ public enum ShellCommand {
     /// The login-shell environment every subprocess of the app gets.
     public static var loginEnvironment: [String: String] { userEnvironment }
 
+    /// Reads the login shell's environment off the caller's thread. Main
+    /// actor code that looks up a tool at launch awaits this first: until the
+    /// shell has started, a search for a missing tool blocks its thread.
+    public static func loadLoginEnvironment() async {
+        await withCheckedContinuation { continuation in
+            processQueue.async {
+                _ = userEnvironment
+                continuation.resume()
+            }
+        }
+    }
+
     /// Background queue for blocking process I/O — never touches the main thread.
     private static let processQueue = DispatchQueue(label: "kanban.shell", qos: .userInitiated, attributes: .concurrent)
 
@@ -234,7 +246,7 @@ public enum ShellCommand {
     /// Returns nil if the command isn't found anywhere.
     public static func findExecutable(_ command: String) -> String? {
         let home = NSHomeDirectory()
-        var searchPaths = [
+        let standardPaths = [
             "\(home)/.claude/local",   // Claude Code managed install
             "\(home)/.local/bin",      // XDG local bin / claude installer
             "\(home)/go/bin",          // go install (rush)
@@ -244,23 +256,21 @@ public enum ShellCommand {
             "/bin",                    // Core system binaries
         ]
 
-        // Also search the user's real PATH (resolved from login shell).
+        // Then the user's real PATH (resolved from login shell).
         // This picks up nvm, volta, fnm, and other version-managed installs.
-        if let userPath = userEnvironment["PATH"] {
-            for dir in userPath.components(separatedBy: ":") where !dir.isEmpty {
-                if !searchPaths.contains(dir) {
-                    searchPaths.append(dir)
-                }
-            }
-        }
+        return findExecutable(command, in: standardPaths, userPath: userEnvironment["PATH"])
+    }
 
-        for dir in searchPaths {
-            let path = "\(dir)/\(command)"
-            if FileManager.default.isExecutableFile(atPath: path) {
-                return path
-            }
+    /// `userPath` is read only when `standardPaths` has no match: the first
+    /// read waits for a login shell to start.
+    static func findExecutable(
+        _ command: String, in standardPaths: [String], userPath: @autoclosure () -> String?
+    ) -> String? {
+        func firstMatch(_ dirs: [String]) -> String? {
+            dirs.lazy.map { "\($0)/\(command)" }.first { FileManager.default.isExecutableFile(atPath: $0) }
         }
-        return nil
+        return firstMatch(standardPaths)
+            ?? firstMatch((userPath() ?? "").components(separatedBy: ":").filter { !$0.isEmpty })
     }
 }
 

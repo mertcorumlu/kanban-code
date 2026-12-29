@@ -3,7 +3,9 @@ import Foundation
 /// Manages Mutagen sync sessions via the mutagen CLI.
 public final class MutagenAdapter: SyncManagerPort, @unchecked Sendable {
     private let label: String
-    private let mutagenPath: String
+    /// Looked up on use: a search for a tool that is not installed waits for
+    /// the login shell, and the app creates this on its main thread.
+    private var mutagenPath: String { ShellCommand.findExecutable("mutagen") ?? "mutagen" }
 
     /// Default ignore patterns for mutagen sync (matching claude-remote + Swift/Rust).
     public static let defaultIgnores: [String] = [
@@ -15,7 +17,6 @@ public final class MutagenAdapter: SyncManagerPort, @unchecked Sendable {
 
     public init(label: String = "kanban") {
         self.label = label
-        self.mutagenPath = ShellCommand.findExecutable("mutagen") ?? "mutagen"
     }
 
     public func startSync(localPath: String, remotePath: String, name: String, ignores: [String] = MutagenAdapter.defaultIgnores) async throws {
