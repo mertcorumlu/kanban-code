@@ -519,7 +519,7 @@ public struct Link: Identifiable, Codable, Sendable, Equatable {
     ) {
         self.id = id
         self.name = name
-        self.projectPath = projectPath
+        self.projectPath = projectPath.map(ProjectDiscovery.normalizePath)
         self.column = column
         self.createdAt = createdAt
         self.updatedAt = updatedAt
@@ -584,7 +584,8 @@ public struct Link: Identifiable, Codable, Sendable, Equatable {
 
         id = try c.decode(String.self, forKey: .id)
         name = try c.decodeIfPresent(String.self, forKey: .name)
-        projectPath = try c.decodeIfPresent(String.self, forKey: .projectPath)
+        // Cards were saved with a `~` typed by the user, which no session reports.
+        projectPath = try c.decodeIfPresent(String.self, forKey: .projectPath).map(ProjectDiscovery.normalizePath)
         column = try c.decodeIfPresent(KanbanCodeColumn.self, forKey: .column) ?? .allSessions
         createdAt = try c.decodeIfPresent(Date.self, forKey: .createdAt) ?? .now
         updatedAt = try c.decodeIfPresent(Date.self, forKey: .updatedAt) ?? .now

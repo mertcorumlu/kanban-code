@@ -136,6 +136,19 @@ struct SessionTaskMatchTests {
         #expect(store.state.taskSuggestions.map(\.title) == ["Fix login"])
     }
 
+    @Test("A project typed with ~ is the same folder, on new and on saved cards")
+    func tildeProject() async throws {
+        let home = NSHomeDirectory()
+        #expect(task(project: "~/repo/").projectPath == home + "/repo")
+        let saved = #"{"id":"card_1","name":"Fix login","column":"backlog","source":"manual","projectPath":"~/repo"}"#
+        let card = try JSONDecoder().decode(Link.self, from: Data(saved.utf8))
+        let store = makeStore([card])
+        await makeLoop(store, live: [session(cwd: home + "/repo")]) { _ in
+            [.init(session: "s1", task: "card_1", title: "Fix login", summary: "x")]
+        }.pass()
+        #expect(store.state.links["card_1"]?.sessionLink?.sessionId == "s1")
+    }
+
     @Test("One task goes to one session")
     func oneSessionPerTask() async {
         let store = makeStore([task()], sessions: ["s1", "s2"])

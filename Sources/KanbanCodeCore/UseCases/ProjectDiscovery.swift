@@ -31,8 +31,8 @@ public struct ProjectDiscovery {
         return unconfigured.sorted()
     }
 
-    /// Normalize a path: expand ~, resolve symlinks, remove trailing slash.
-    static func normalizePath(_ path: String) -> String {
+    /// Normalize a path: expand ~, remove trailing slash.
+    public static func normalizePath(_ path: String) -> String {
         var p = (path as NSString).expandingTildeInPath
         while p.hasSuffix("/") && p.count > 1 {
             p = String(p.dropLast())

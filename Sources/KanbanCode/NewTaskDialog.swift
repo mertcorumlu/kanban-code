@@ -523,10 +523,10 @@ struct NewTaskDialog: View {
 
     private var resolvedProjectPath: String? {
         if projects.isEmpty {
-            return customPath.isEmpty ? nil : customPath
+            return customPath.isEmpty ? nil : ProjectDiscovery.normalizePath(customPath)
         }
         if selectedProjectPath == Self.customPathSentinel {
-            return customPath.isEmpty ? nil : customPath
+            return customPath.isEmpty ? nil : ProjectDiscovery.normalizePath(customPath)
         }
         return selectedProjectPath.isEmpty ? nil : selectedProjectPath
     }
