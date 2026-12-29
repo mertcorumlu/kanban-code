@@ -27,6 +27,11 @@ Feature: Kanban Code Board Columns
     When its session goes on working
     Then the task stays where I put it
 
+  Scenario: A task in Done is reopened when Claude starts again
+    Given a task is in "Done" and its session is idle or closed
+    When the session starts working again
+    Then the task moves back to "In Progress"
+
   # ── Card Rendering ──
 
   Scenario: Card displays session metadata

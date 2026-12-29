@@ -44,7 +44,8 @@ public enum AssignColumn {
         }
 
         // A task the user moved to Done or Testing stays there, even while
-        // its session goes on. Only merged pull requests move Testing on.
+        // its session goes on. Only merged pull requests move Testing on. A
+        // session that starts again reopens Done: see `liveSessionsScanned`.
         if link.manualOverrides.column && !link.manuallyArchived
             && (link.column == .done || (link.column == .inReview && !allPRsDone)) {
             return link.column

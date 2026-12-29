@@ -300,6 +300,43 @@ struct SessionTaskMatchTests {
         #expect(!store.state.isOpenElsewhere(link))
     }
 
+    @Test("A task in Done goes back to In Progress when its session starts again, not while it wraps up")
+    func reopens() {
+        var link = task()
+        link.sessionLink = SessionLink(sessionId: "s1")
+        let store = makeStore([link])
+        func scan(_ state: AgentState, prompted: Date = .distantPast) {
+            store.dispatch(.liveSessionsScanned([
+                LiveClaudeSession(id: "s1", pid: pid, cwd: "/repo", agentState: state, promptedAt: prompted)]))
+        }
+        var column: KanbanCodeColumn? { store.state.links["card_1"]?.column }
+
+        scan(.coding)
+        store.dispatch(.moveCard(cardId: "card_1", to: .done))
+        scan(.coding)
+        #expect(column == .done)
+        // A session file caught mid-write is missing for one scan.
+        store.dispatch(.liveSessionsScanned([]))
+        scan(.coding)
+        #expect(column == .done)
+        scan(.idle)
+        #expect(column == .done)
+        scan(.coding)
+        #expect(column == .inProgress)
+        #expect(store.state.links["card_1"]?.manualOverrides.column == false)
+
+        // Prompted while Kanban was not looking.
+        store.dispatch(.moveCard(cardId: "card_1", to: .done))
+        store.dispatch(.liveSessionsScanned([]))
+        scan(.coding, prompted: .now.addingTimeInterval(1))
+        #expect(column == .inProgress)
+
+        store.dispatch(.moveCard(cardId: "card_1", to: .inReview))
+        scan(.idle)
+        scan(.coding)
+        #expect(column == .inReview)
+    }
+
     /// Asks the real model: `KANBAN_LIVE_MATCH=1 swift test --filter liveModel`.
     @Test(.enabled(if: ProcessInfo.processInfo.environment["KANBAN_LIVE_MATCH"] != nil))
     func liveModel() async throws {

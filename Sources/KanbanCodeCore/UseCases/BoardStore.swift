@@ -1525,11 +1525,32 @@ public enum Reducer {
             return [.upsertLink(link)]
 
         case .liveSessionsScanned(let live):
+            let before = Dictionary(state.liveSessions.map { ($0.id, $0.agentState) }, uniquingKeysWith: { a, _ in a })
             if state.liveSessions != live { state.liveSessions = live }
             let ids = Set(state.unattachedLiveSessions.map(\.id))
             let kept = state.taskSuggestions.filter { ids.contains($0.sessionId) }
             if state.taskSuggestions != kept { state.taskSuggestions = kept }
-            return []
+
+            // A task in Done goes back to In Progress when Claude starts again.
+            // A turn that was already running when the task was moved there does
+            // not count, so a task can be finished while Claude wraps up.
+            var reopened: [Effect] = []
+            for session in live where session.agentState == .coding {
+                for var link in state.links.values
+                where link.sessionLink?.sessionId == session.id && link.column == .done
+                    && !link.manuallyArchived && link.isLaunching != true && state.isOwnedLocally(link) {
+                    let wasStill = before[session.id].map { $0 != .coding } ?? false
+                    guard wasStill || (session.promptedAt ?? .distantPast) > link.updatedAt else { continue }
+                    KanbanCodeLog.info("store", "Reopen: card=\(link.id.prefix(12)) session=\(session.id.prefix(8)) runs again")
+                    link.column = .inProgress
+                    link.manualOverrides.column = false
+                    link.sortOrder = nil
+                    link.updatedAt = .now
+                    state.links[link.id] = link
+                    reopened.append(.upsertLink(link))
+                }
+            }
+            return reopened
 
         case .taskSuggestionsChanged(let suggestions):
             if state.taskSuggestions != suggestions { state.taskSuggestions = suggestions }
