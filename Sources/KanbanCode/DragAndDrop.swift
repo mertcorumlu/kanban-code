@@ -157,6 +157,8 @@ struct DroppableColumnView: View {
             .padding(.top, 56) // space for the floating header
             .padding(.bottom, 8)
         }
+        // The scrollbar starts below the floating header, not behind it.
+        .contentMargins(.top, 52, for: .scrollIndicators)
         .coordinateSpace(name: "column_\(column.rawValue)")
         .onPreferenceChange(CardFramePreference.self) { frames in
             cardFrames = isCollectingCardFrames ? frames : [:]
